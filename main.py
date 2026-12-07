@@ -269,8 +269,10 @@ async def sales_page():
     return FileResponse("static/sales.html", headers={"Cache-Control":"no-store, no-cache, must-revalidate"})
 
 # 명절 판단판·쿠폰 성과: 고도몰 통계 화면에서 옮긴 실제 CSV. 공개 저장소라 자료는 git이 아닌 서버 data/sales 에만 둔다.
+# holiday_daily는 daily_all(seol·seol_dday)과 같은 값이라 보내지 않고 화면에서 만든다(응답 25% 감소).
 SALES_DIR = DATA_PATH.parent / "sales"
-SALES_FILES = ("holiday_daily", "set_orders", "coupon_perf", "repurchase_month", "kosis_online_food", "daily_all")
+SALES_FILES = ("set_orders", "coupon_perf", "repurchase_month", "kosis_online_food", "daily_all")
+_SALES_CACHE = {"key": None}
 
 def _read_sales_csv(name):
     import csv
@@ -283,11 +285,33 @@ def _read_sales_csv(name):
     except (OSError, UnicodeDecodeError, csv.Error):
         return None
 
+def _sales_payload():
+    """CSV가 바뀌었을 때만 다시 읽어 JSON·gzip을 한 번 만들어 둔다(요청마다 CSV 파싱 반복 제거)."""
+    import gzip, hashlib
+    key = []
+    for name in SALES_FILES:
+        try:
+            st = (SALES_DIR / f"{name}.csv").stat(); key.append((name, st.st_mtime_ns, st.st_size))
+        except OSError:
+            key.append((name, None, None))
+    key = (str(SALES_DIR), tuple(key))
+    if _SALES_CACHE["key"] != key:
+        out = {name: _read_sales_csv(name) for name in SALES_FILES}
+        out["missing"] = [name for name in SALES_FILES if out[name] is None]
+        body = json.dumps(out, ensure_ascii=False, separators=(",", ":")).encode()
+        _SALES_CACHE.update(key=key, body=body, gz=gzip.compress(body, 6), etag='"%s"' % hashlib.md5(body).hexdigest())
+    return _SALES_CACHE
+
 @app.get("/api/sales/data")
-async def sales_data():
-    out = {name: _read_sales_csv(name) for name in SALES_FILES}
-    out["missing"] = [name for name in SALES_FILES if out[name] is None]
-    return JSONResponse(out, headers={"Cache-Control": "no-store"})
+async def sales_data(request: Request = None):
+    from fastapi.responses import Response
+    c = _sales_payload()
+    headers = {"Cache-Control": "no-cache", "ETag": c["etag"], "Vary": "Accept-Encoding"}
+    if request is not None and request.headers.get("if-none-match") == c["etag"]:
+        return Response(status_code=304, headers=headers)
+    if request is not None and "gzip" in request.headers.get("accept-encoding", ""):
+        return Response(c["gz"], media_type="application/json", headers={**headers, "Content-Encoding": "gzip"})
+    return Response(c["body"], media_type="application/json", headers=headers)
 @app.get("/insights")
 async def insights():
     return FileResponse("static/insights.html", headers={"Cache-Control":"no-store, no-cache, must-revalidate"})

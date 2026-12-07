@@ -196,6 +196,13 @@ const kpi=(label,val,sub,cls)=>`<div class="kpi"><div class="kpi-label">${label}
 let DATA=null, mode='d', chart, sortKey='rate';
 let TY=[], LY=[], lyByD={};
 
+// 설 D-130~D+3 줄을 daily_all(seol·seol_dday)에서 만든다(서버가 같은 값을 두 번 보내지 않게)
+function holidayFromDaily(all){
+  if(!all)return null;
+  return all.filter(r=>{const D=num(r.seol_dday);return D!=null&&D>=-130&&D<=3;}).map(r=>{
+    const t=new Date(r.date+'T00:00:00Z');t.setUTCDate(t.getUTCDate()-num(r.seol_dday));
+    return {...r,season:r.seol,d_day:r.seol_dday,seol_date:t.toISOString().slice(0,10)};});
+}
 function prep(){
   const rows=(DATA.holiday_daily||[]).map(r=>({date:r.date,season:r.season,seol:r.seol_date,D:num(r.d_day),wd:r.weekday,
     orders:num(r.orders),coupon:num(r.coupon_discount),sales:num(r.sales_amount)}));
@@ -373,7 +380,7 @@ const dDiff=(a,b)=>Math.round((dParse(b)-dParse(a))/864e5);
 function seolWindows(cut){
   const by={};(DATA.holiday_daily||[]).forEach(r=>{const D=num(r.d_day),v=num(r.sales_amount);if(D==null||v==null)return;(by[r.season]=by[r.season]||{})[D]=v;});
   const sum=(m,a,b)=>{let s=0;for(let D=a;D<=b;D++){if(m[D]==null)return null;s+=m[D];}return s;};
-  return Object.keys(by).sort().map(y=>({y,cum:sum(by[y],-130,cut),full:sum(by[y],-60,3),pre:sum(by[y],-130,-61)}));
+  return Object.keys(by).sort().map(y=>({y,cum:sum(by[y],-130,cut),full:sum(by[y],-60,3),whole:sum(by[y],-130,3),pre:sum(by[y],-130,-61)}));
 }
 function renderPace(){
   const pk=document.getElementById('paceKpis'),fk=document.getElementById('fcKpis'),ft=document.getElementById('fcTable');
@@ -385,8 +392,8 @@ function renderPace(){
   pk.innerHTML=kpi(`올해 2027설 (${dlab(-130)}~${dlab(cut)})`,man(cur.cum),won(cur.cum))+
     past.map(w=>{const c=(cur.cum/w.cum-1)*100;return kpi(`${esc(w.y)} 같은 시점 대비`,pct(c),`${esc(w.y)} 같은 시점 ${man(w.cum)}`,c>=0?'up':'dn');}).join('');
   const L=past[0];
-  if(L&&L.full){const r=Math.min(100,cur.cum/(L.cum+L.full)*100);
-    pk.innerHTML+=`<div class="kpi"><div class="kpi-label">작년 설 흐름이면 지금 어디쯤?</div><div class="kpi-val">${r.toFixed(0)}%</div><div class="kpi-sub">올해 누적 ÷ 작년 ${dlab(-130)}~D+3 전체(${man(L.cum+L.full)}) · 남은 날이 시즌 매출 대부분</div><div class="pace"><i style="width:${r}%"></i></div></div>`;}
+  if(L&&L.whole){const r=Math.min(100,cur.cum/L.whole*100);
+    pk.innerHTML+=`<div class="kpi"><div class="kpi-label">작년 설 흐름이면 지금 어디쯤?</div><div class="kpi-val">${r.toFixed(0)}%</div><div class="kpi-sub">올해 누적 ÷ 작년 ${dlab(-130)}~D+3 전체(${man(L.whole)}) · 남은 날이 시즌 매출 대부분</div><div class="pace"><i style="width:${r}%"></i></div></div>`;}
   const base=past.filter(w=>w.full!=null&&w.cum);
   document.getElementById('fcTip').textContent=`과거 설마다 'D-60~D+3 매출 ÷ 같은 시점(${dlab(-130)}~${dlab(cut)})까지 누적'을 구해 올해 누적에 곱함 · 통계 모형 아님, 참고용`;
   if(!base.length){fk.innerHTML=`<div class="empty">비교할 과거 설 ${NA}</div>`;ft.innerHTML='';return;}
@@ -527,7 +534,8 @@ function showTab(t){
   if(location.hash!=='#'+t)history.replaceState(null,'','#'+t);
 }
 showTab(['#coupon','#explore'].includes(location.hash)?location.hash.slice(1):'holiday');
-fetch('/api/sales/data',{cache:'no-store'}).then(r=>r.json()).then(d=>{
+fetch('/api/sales/data',{cache:'no-cache'}).then(r=>r.json()).then(d=>{
+  d.holiday_daily=d.holiday_daily||holidayFromDaily(d.daily_all);
   DATA=d;
   document.getElementById('note').innerHTML='실제 자료 · 출처: 고도몰 관리자 통계 화면 값(일별 매출통계·상품별 주문통계·쿠폰 발급내역·일별 재구매율) + 통계청 온라인쇼핑동향 · <b>주문일 기준, 취소 금액 제외, 자사몰만</b> · 매출금액 = 주문금액 − 적립금·할인 − 배송비 · 설·추석 날짜: 한국천문연구원 음력 기준(2027설 2/7, 2026추석 9/25) · 자료 기간 2020-12-14~ · 마지막 날은 조회 시각 기준 진행 중 값'+
     (d.missing&&d.missing.length?` · <span class="na">빠진 파일: ${esc(d.missing.join(', '))}</span>`:'');
