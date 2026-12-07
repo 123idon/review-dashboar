@@ -99,7 +99,7 @@ tr.bad td{background:var(--red-bg);color:var(--red);font-weight:700}
   <!-- 쿠폰 성과 -->
   <div id="pane-coupon" class="hidden">
     <div class="section">
-      <div class="section-title">지난 설(2026) 쿠폰 <span class="tip">고도몰 쿠폰 발급내역 화면 값</span></div>
+      <div class="section-title">지난 설(2026) 쿠폰 <span class="tip">고도몰 쿠폰 발급내역 화면 값 · 설 관련 21개 + 카톡 친구 쿠폰 1개</span></div>
       <div class="kpi-grid" id="couponKpis"></div>
     </div>
     <div class="section">
@@ -122,7 +122,8 @@ tr.bad td{background:var(--red-bg);color:var(--red);font-weight:700}
 <script>
 const NA='<span class="na">자료 없음(수집 중)</span>';
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const num=v=>{const n=Number(String(v??'').replace(/[^0-9.\-]/g,''));return Number.isFinite(n)?n:0;};
+const num=v=>{const t=String(v??'').replace(/[^0-9.\-]/g,'');if(!t)return null;const n=Number(t);return Number.isFinite(n)?n:null;};
+const W=(n,f)=>n==null?'<span class="na">자료 없음</span>':f(n);
 const won=n=>Math.round(n).toLocaleString('ko-KR')+'원';
 const man=n=>Math.round(n/10000).toLocaleString('ko-KR')+'만';
 const pct=n=>(n>=0?'+':'')+n.toFixed(1)+'%';
@@ -151,11 +152,11 @@ function renderHoliday(){
   const kp=document.getElementById('kpis');
   if(!TY.length||!LY.length){kp.innerHTML=`<div class="empty">일별 매출 ${NA}</div>`;return;}
   const last=TY[TY.length-1];
-  document.getElementById('todayTip').textContent=`마지막 자료 ${md(last.date)}(${last.wd}) = 설 ${dlab(last.D)} · 올해 설 ${md(last.seol)} [확인 필요] · 작년 설 ${md(LY[0].seol)}`;
-  document.getElementById('modeTip').textContent=mode==='d'?'작년 설 기준 같은 D-며칠 날과 비교':'작년 같은 D-며칠 앞뒤 3일 안에서 요일이 같은 날과 비교';
-  const sum=(a,k)=>a.reduce((s,r)=>s+r[k],0);
-  const l7=TY.slice(-7), p7=TY.slice(-14,-7), ch7=sum(p7,'sales')?(sum(l7,'sales')/sum(p7,'sales')-1)*100:null;
-  const pairs=TY.map(r=>[r,lastFor(r)]).filter(p=>p[1]);
+  document.getElementById('todayTip').textContent=`마지막 자료 ${md(last.date)}(${esc(last.wd)}) = 설 ${dlab(last.D)} · 올해 설 ${md(last.seol)} [확인 필요] · 작년 설 ${md(LY[0].seol)}`;
+  document.getElementById('modeTip').textContent=mode==='d'?'작년 설 기준 같은 D-며칠 날과 비교':'작년 같은 D-며칠 앞뒤 3일 안에서 요일이 같은 날과 비교 (올해 자료가 있는 날만 표시)';
+  const sum=(a,k)=>a.reduce((s,r)=>s+(r[k]||0),0);
+  const l7=TY.slice(-7), p7=TY.length>=14?TY.slice(-14,-7):[], ch7=sum(p7,'sales')?(sum(l7,'sales')/sum(p7,'sales')-1)*100:null;
+  const pairs=TY.map(r=>[r,lastFor(r)]).filter(p=>p[1]&&p[1].sales&&p[0].sales!=null);
   let cmp;
   if(pairs.length){const t=pairs.reduce((s,p)=>s+p[0].sales,0),l=pairs.reduce((s,p)=>s+p[1].sales,0),c=(t/l-1)*100;
     cmp=kpi(`작년 같은 날과 비교 (${pairs.length}일)`,pct(c),`올해 ${man(t)} · 작년 ${man(l)}`,c>=0?'up':'dn');}
@@ -170,7 +171,7 @@ function renderHoliday(){
   const Ds=[];for(let D=lo;D<=hi;D++)Ds.push(D);
   const tyByD={};TY.forEach(r=>tyByD[r.D]=r);
   const tyData=Ds.map(D=>tyByD[D]?tyByD[D].sales:null);
-  const lyData=Ds.map(D=>{const r=tyByD[D]; if(mode==='w'&&r){const l=lastFor(r);return l?l.sales:null;} return lyByD[D]?lyByD[D].sales:null;});
+  const lyData=Ds.map(D=>{const r=tyByD[D]; if(mode==='w'){const l=r&&lastFor(r);return l?l.sales:null;} return lyByD[D]?lyByD[D].sales:null;});
   if(chart)chart.destroy();
   chart=new Chart(document.getElementById('dayChart'),{type:'line',
     data:{labels:Ds.map(dlab),datasets:[
@@ -184,8 +185,8 @@ function renderHoliday(){
 
   document.getElementById('dayTable').innerHTML='<tr><th>날짜(올해)</th><th>D</th><th>주문</th><th>쿠폰할인</th><th>매출</th><th>비교한 작년 날</th><th>작년 매출</th><th>증감</th></tr>'+
     TY.slice(-14).reverse().map(r=>{const l=lastFor(r);
-      const tail=l?`<td>${md(l.date)}(${l.wd}) ${dlab(l.D)}</td><td>${won(l.sales)}</td><td class="${r.sales>=l.sales?'up':'dn'}">${pct((r.sales/l.sales-1)*100)}</td>`:`<td colspan="3" style="text-align:center"><span class="na">작년 같은 날 자료 없음</span></td>`;
-      return `<tr><td>${md(r.date)}(${r.wd})</td><td>${dlab(r.D)}</td><td>${r.orders.toLocaleString('ko-KR')}</td><td>${won(r.coupon)}</td><td>${won(r.sales)}</td>${tail}</tr>`;}).join('');
+      const ok=l&&l.sales&&r.sales!=null;const tail=l?`<td>${md(l.date)}(${esc(l.wd)}) ${dlab(l.D)}</td><td>${W(l.sales,won)}</td><td class="${ok&&r.sales>=l.sales?'up':'dn'}">${ok?pct((r.sales/l.sales-1)*100):'-'}</td>`:`<td colspan="3" style="text-align:center"><span class="na">작년 같은 날 자료 없음</span></td>`;
+      return `<tr><td>${md(r.date)}(${esc(r.wd)})</td><td>${dlab(r.D)}</td><td>${W(r.orders,n=>n.toLocaleString('ko-KR'))}</td><td>${W(r.coupon,won)}</td><td>${W(r.sales,won)}</td>${tail}</tr>`;}).join('');
 }
 function setMode(m){mode=m;['d','w'].forEach(x=>document.getElementById('mode-'+x).classList.toggle('active',x===m));renderHoliday();}
 
@@ -195,9 +196,9 @@ function renderSets(){
   if(!rows||!rows.length){box.innerHTML=NA;return;}
   const periods=[...new Set(rows.map(r=>r.period))];
   box.innerHTML=periods.map(p=>{
-    const list=rows.filter(r=>r.period===p).sort((a,b)=>num(b.order_lines)-num(a.order_lines));
+    const list=rows.filter(r=>r.period===p).sort((a,b)=>(num(b.order_lines)||0)-(num(a.order_lines)||0));
     return `<table style="margin-bottom:14px"><tr><th>${esc(p)}</th><th>가격</th><th>주문 줄</th><th>배송</th><th>취소</th><th>금액 [추정]</th></tr>`+
-      list.map(r=>`<tr><td>${esc(r.goods)}</td><td>${won(num(r.price))}</td><td>${num(r.order_lines).toLocaleString('ko-KR')}</td><td>${num(r.delivered).toLocaleString('ko-KR')}</td><td>${num(r.canceled).toLocaleString('ko-KR')}</td><td>${won(num(r.est_amount))}</td></tr>`).join('')+'</table>';
+      list.map(r=>{const c=n=>n.toLocaleString('ko-KR');return `<tr><td>${esc(r.goods)}</td><td>${W(num(r.price),won)}</td><td>${W(num(r.order_lines),c)}</td><td>${W(num(r.delivered),c)}</td><td>${W(num(r.canceled),c)}</td><td>${W(num(r.est_amount),won)}</td></tr>`;}).join('')+'</table>';
   }).join('');
 }
 
@@ -205,17 +206,17 @@ function couponList(){return (DATA.coupon_perf||[]).map(c=>({code:c.code,name:c.
 function renderCoupons(){
   const C=couponList();
   if(!C.length){document.getElementById('couponKpis').innerHTML=`<div class="empty">쿠폰 ${NA}</div>`;document.getElementById('couponTable').innerHTML='';return;}
-  const totU=C.reduce((s,c)=>s+c.users,0), totS=C.reduce((s,c)=>s+c.sales,0);
-  const best=[...C].sort((a,b)=>b.rate-a.rate)[0];
+  const totU=C.reduce((s,c)=>s+(c.users||0),0), totS=C.reduce((s,c)=>s+(c.sales||0),0);
+  const best=[...C].sort((a,b)=>(b.rate||0)-(a.rate||0))[0];
   document.getElementById('couponKpis').innerHTML=
     kpi('쿠폰 쓴 회원 (합)',totU.toLocaleString('ko-KR')+'명',`쿠폰 ${C.length}종 · 여러 쿠폰을 쓴 회원은 중복`)+
     kpi('쿠폰사용매출 (합)',man(totS),'주문 하나에 쿠폰이 여럿이면 중복될 수 있음 [추정]')+
-    kpi('사용률 1위',best.rate.toFixed(1)+'%',esc(best.name))+
+    kpi('사용률 1위',W(best.rate,n=>n.toFixed(1)+'%'),esc(best.name))+
     kpi('90일 재구매율','<span class="na" style="font-size:18px">자료 없음</span>','수집 중');
-  const list=[...C].sort((a,b)=>b[sortKey]-a[sortKey]);
-  const maxR=Math.max(...C.map(c=>c.rate))||1;
+  const list=[...C].sort((a,b)=>(b[sortKey]||0)-(a[sortKey]||0));
+  const maxR=Math.max(...C.map(c=>c.rate||0))||1;
   document.getElementById('couponTable').innerHTML='<tr><th>쿠폰</th><th>대상</th><th>발급</th><th>쓴 회원</th><th style="text-align:left">사용률</th><th>쿠폰사용매출</th><th>쓴 회원 1명당</th><th>재구매율</th></tr>'+
-    list.map(c=>`<tr><td>${esc(c.code)} ${esc(c.name)}${c.code==='455'?' <span class="tip">[확인 필요: 대량·기업 주문 섞였을 수 있음]</span>':''}</td><td>${esc(c.target)}</td><td>${c.issued.toLocaleString('ko-KR')}</td><td>${c.users.toLocaleString('ko-KR')}명</td><td style="text-align:left"><span class="bar" style="width:${Math.round(c.rate/maxR*80)}px"></span>${c.rate.toFixed(2)}%</td><td>${won(c.sales)}</td><td>${won(c.per)}</td><td>${NA}</td></tr>`).join('');
+    list.map(c=>`<tr><td>${esc(c.code)} ${esc(c.name)}${c.code==='455'?' <span class="tip">[확인 필요: 대량·기업 주문 섞였을 수 있음]</span>':''}</td><td>${esc(c.target)}</td><td>${W(c.issued,n=>n.toLocaleString('ko-KR'))}</td><td>${W(c.users,n=>n.toLocaleString('ko-KR')+'명')}</td><td style="text-align:left">${W(c.rate,n=>`<span class="bar" style="width:${Math.round(n/maxR*80)}px"></span>${n.toFixed(2)}%`)}</td><td>${W(c.sales,won)}</td><td>${W(c.per,won)}</td><td>${NA}</td></tr>`).join('');
 }
 function sortCoupons(k){sortKey=k;['rate','sales','users'].forEach(x=>document.getElementById('sort-'+x).classList.toggle('active',x===k));renderCoupons();}
 

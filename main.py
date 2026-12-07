@@ -277,8 +277,11 @@ def _read_sales_csv(name):
     path = SALES_DIR / f"{name}.csv"
     if not path.exists():
         return None
-    with open(path, encoding="utf-8-sig", newline="") as f:
-        return list(csv.DictReader(f))
+    try:
+        with open(path, encoding="utf-8-sig", newline="") as f:
+            return list(csv.DictReader(f))
+    except (OSError, UnicodeDecodeError, csv.Error):
+        return None
 
 @app.get("/api/sales/data")
 async def sales_data():
