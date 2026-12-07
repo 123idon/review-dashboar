@@ -288,7 +288,7 @@ function renderYearly(){
   const cd={};A.forEach(r=>{if(r.D===0)cd[r.y]=md(r.date)+' ('+r.date.slice(0,4)+')';});
   if(A.length) renderYears('chuYear',A,-60,3,null,cd); else document.getElementById('chuYearTable').innerHTML=`<tr><td>${NA}</td></tr>`;
 }
-function setMode(m){mode=m;['d','w'].forEach(x=>document.getElementById('mode-'+x).classList.toggle('active',x===m));renderHoliday();showApplied();}
+function setMode(m){mode=m;['d','w'].forEach(x=>document.getElementById('mode-'+x).classList.toggle('active',x===m));renderHoliday();showApplied();saveState();}
 
 function renderSets(){
   const box=document.getElementById('setTables');
@@ -324,7 +324,7 @@ function renderCoupons(){
   document.getElementById('couponTable').innerHTML='<tr><th>쿠폰</th><th>대상</th><th class="sort'+(sortKey==='issued'?' on':'')+'" onclick="sortCoupons(\'issued\')">발급</th><th class="sort'+(sortKey==='users'?' on':'')+'" onclick="sortCoupons(\'users\')">쓴 회원</th><th class="sort'+(sortKey==='rate'?' on':'')+'" style="text-align:left" onclick="sortCoupons(\'rate\')">사용률</th><th class="sort'+(sortKey==='sales'?' on':'')+'" onclick="sortCoupons(\'sales\')">쿠폰사용매출</th><th class="sort'+(sortKey==='per'?' on':'')+'" onclick="sortCoupons(\'per\')">쓴 회원 1명당</th><th class="sort'+(sortKey==='start'?' on':'')+'" onclick="sortCoupons(\'start\')">시작일</th></tr>'+
     list.map(c=>`<tr><td>${esc(c.code)} ${esc(c.name)}${c.code==='455'?' <span class="tip">[확인 필요: 대량·기업 주문 섞였을 수 있음]</span>':''}</td><td>${esc(c.target)}</td><td>${W(c.issued,n=>n.toLocaleString('ko-KR'))}</td><td>${W(c.users,n=>n.toLocaleString('ko-KR')+'명')}</td><td style="text-align:left">${W(c.rate,n=>`<span class="bar" style="width:${Math.round(n/maxR*80)}px"></span>${n.toFixed(2)}%`)}</td><td>${W(c.sales,won)}</td><td>${W(c.per,won)}</td><td>${esc(c.start)}</td></tr>`).join('');
 }
-function sortCoupons(k){sortKey=k;['rate','sales','users'].forEach(x=>document.getElementById('sort-'+x).classList.toggle('active',x===k));renderCoupons();showApplied();}
+function sortCoupons(k){sortKey=k;['rate','sales','users'].forEach(x=>document.getElementById('sort-'+x).classList.toggle('active',x===k));renderCoupons();showApplied();saveState();}
 
 let MK=24;
 function setMk(n){MK=n;[12,24,0].forEach(x=>$('mk-'+x).classList.toggle('active',x===n));renderMarket();showApplied();saveState();}
@@ -383,9 +383,9 @@ let SEOL=null; // 요약 탭과 설 탭이 같이 쓰는 설 진도 값
 function renderPace(){
   const sk=document.getElementById('seolKpis'),pk=document.getElementById('paceKpis'),ft=document.getElementById('fcTable');
   SEOL=null;
-  if(!TY.length){sk.innerHTML=`<div class="empty">${NA}</div>`;pk.innerHTML='';ft.innerHTML='';return;}
+  if(!TY.length){sk.innerHTML=`<div class="empty">${NA}</div>`;pk.innerHTML='';ft.innerHTML='';renderSumSeol();return;}
   const cut=TY[TY.length-1].D, W_=seolWindows(cut), cur=W_.find(w=>w.y==='2027설');
-  if(!cur||cur.cum==null){sk.innerHTML=`<div class="empty">올해 ${dlab(-130)}부터 자료 ${NA}</div>`;pk.innerHTML='';ft.innerHTML='';return;}
+  if(!cur||cur.cum==null){sk.innerHTML=`<div class="empty">올해 ${dlab(-130)}부터 자료 ${NA}</div>`;pk.innerHTML='';ft.innerHTML='';renderSumSeol();return;}
   const past=W_.filter(w=>w.y!=='2027설'&&w.cum!=null).reverse(), L=past[0];
   const S={cut,cum:cur.cum,last:TY[TY.length-1]};
   if(L){S.ly=L.cum;S.lyY=L.y;S.chg=(cur.cum/L.cum-1)*100;if(L.whole){S.pos=Math.min(100,cur.cum/L.whole*100);S.whole=L.whole;}}
@@ -424,7 +424,7 @@ function prepAll(){
 }
 const prevSeason=s=>s?s.replace(/^(\d{4})/,m=>String(+m-1)):s;
 const byHol={};
-function holIndex(){ALL.forEach(r=>{byHol[r.seol+'|'+r.sD]=r;byHol[r.chu+'|'+r.cD]=r;});}
+function holIndex(){ALL.forEach(r=>{if(r.seol&&r.sD!=null)byHol[r.seol+'|'+r.sD]=r;if(r.chu&&r.cD!=null)byHol[r.chu+'|'+r.cD]=r;});}
 // 비교할 날 찾기. 설·추석 중 가까운 명절 기준
 function cmpRow(r,how,span){
   if(how==='none')return null;
@@ -454,7 +454,8 @@ function exSetRange(a,b,label){
 }
 // 빠른 선택: 명절 시즌이면 비교 기준을 '작년 명절 같은 D-며칠'로, 아니면 '작년 같은 요일'로 자동
 function exQuickPick(){
-  const q=QUICK[+$('exQuick').value];if(!q)return;
+  const v=$('exQuick').value;if(v===''){renderPeriod();return;}
+  const q=QUICK[+v];if(!q)return;
   exSetRange(q[1],q[2],q[0]);$('exCmp').value=q[3]||'ly_wd';renderPeriod();
 }
 function exCustom(){$('exQuick').value='';renderPeriod();}
@@ -587,7 +588,7 @@ function showApplied(){
   if(TAB==='summary'||TAB==='explore'){const q=$('exQuick').selectedOptions[0],f=$('exFrom').value,e=$('exTo').value;
     t=(q&&q.value?q.textContent:(f&&e?md(f)+'~'+md(e):''))+' · 비교 '+(CMPN[$('exCmp').value]||'안 함')+' · '+MN[$('exMetric').value]+(TAB==='explore'?' · '+$('exGroup').selectedOptions[0].textContent:'');}
   else if(TAB==='holiday')t=HOL==='seol'?'설 · 일별 비교 '+(mode==='d'?'같은 D-며칠':'같은 요일'):'추석';
-  else if(TAB==='coupon')t=(group==='last'?'지난 겨울·설 쿠폰':'올해 쿠폰')+' · '+({rate:'사용률',sales:'매출',users:'쓴 사람'}[sortKey]||'')+' 순';
+  else if(TAB==='coupon')t=(group==='last'?'지난 겨울·설 쿠폰':'올해 쿠폰')+' · '+({rate:'사용률',sales:'매출',users:'쓴 사람',issued:'발급',per:'1명당 매출',start:'시작일'}[sortKey]||'')+' 순';
   else if(TAB==='market')t='통계청 · '+(MK?'최근 '+MK+'개월':'전체');
   $('applied').textContent=t?'적용 중: '+t:'';
   $('fsum').textContent=t?'⚙ '+t+' ▾':'';
@@ -595,18 +596,21 @@ function showApplied(){
 // 고른 조건을 주소(#)에 저장 → 새로고침·공유해도 그대로
 function saveState(){
   if(!ALL.length)return;
-  const p=new URLSearchParams({t:TAB,f:$('exFrom').value,to:$('exTo').value,q:$('exQuick').value,c:$('exCmp').value,m:$('exMetric').value,g:$('exGroup').value,h:HOL,cg:group,mk:MK});
+  const p=new URLSearchParams({t:TAB,f:$('exFrom').value,to:$('exTo').value,q:($('exQuick').selectedOptions[0]||{}).value?$('exQuick').selectedOptions[0].textContent:'',ma:$('exMa').checked?1:0,dm:mode,cs:sortKey,c:$('exCmp').value,m:$('exMetric').value,g:$('exGroup').value,h:HOL,cg:group,mk:MK});
   history.replaceState(null,'','#'+p.toString());
 }
 function loadState(){
   const h=location.hash.slice(1),p=new URLSearchParams(h.includes('=')?h:'t='+h);
   const set=(id,v)=>{if(v!=null&&[...$(id).options].some(o=>o.value===v))$(id).value=v;};
-  const q=p.get('q');
-  if(q&&QUICK[+q]){exSetRange(QUICK[+q][1],QUICK[+q][2],QUICK[+q][0]);$('exCmp').value=QUICK[+q][3]||'ly_wd';}
+  const qi=QUICK.findIndex(x=>x[0]===p.get('q'));
+  if(qi>=0){exSetRange(QUICK[qi][1],QUICK[qi][2],QUICK[qi][0]);$('exCmp').value=QUICK[qi][3]||'ly_wd';}
   else if(p.get('f')&&p.get('to'))exSetRange(p.get('f'),p.get('to'),'');
   else if(QUICK.length)exQuickDefault();
   set('exCmp',p.get('c'));set('exMetric',p.get('m'));set('exGroup',p.get('g'));
-  if(p.get('cg')==='now')setGroup('now');
+  if(p.get('ma')==='0')$('exMa').checked=false;
+  if(p.get('dm')==='w')setMode('w');
+  if(['rate','sales','users','issued','per','start'].includes(p.get('cs'))){sortKey=p.get('cs');['rate','sales','users'].forEach(x=>$('sort-'+x).classList.toggle('active',x===sortKey));}
+  if(p.get('cg')==='now')setGroup('now');else renderCoupons();
   if(p.get('mk')!=null&&[0,12,24].includes(+p.get('mk')))MK=+p.get('mk');
   [12,24,0].forEach(x=>$('mk-'+x).classList.toggle('active',x===MK));
   if(p.get('h')==='chu')setHol('chu');
@@ -622,7 +626,7 @@ fetch('/api/sales/data',{cache:'no-cache'}).then(r=>r.json()).then(d=>{
     (d.missing&&d.missing.length?` · <span class="na">빠진 파일: ${esc(d.missing.join(', '))}</span>`:'');
   prep();prepAll();renderHoliday();renderPace();renderYearly();initExplore();renderSets();renderCoupons();renderRepurchase();
   const t=loadState();renderMarket();renderPeriod();showTab(t);
-}).catch(()=>{document.getElementById('note').innerHTML=NA;});
+}).catch(()=>{document.getElementById('note').innerHTML=NA;SEOL=null;renderSumSeol();$('sumKpis').innerHTML=`<div class="empty">${NA}</div>`;});
 </script>
 </body>
 </html>
