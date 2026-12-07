@@ -264,6 +264,9 @@ async def root():
 @app.get("/dashboard")
 async def dashboard():
     return FileResponse("static/index.html", headers={"Cache-Control":"no-store, no-cache, must-revalidate"})
+@app.get("/sales")
+async def sales_page():
+    return FileResponse("static/sales.html", headers={"Cache-Control":"no-store, no-cache, must-revalidate"})
 @app.get("/insights")
 async def insights():
     return FileResponse("static/insights.html", headers={"Cache-Control":"no-store, no-cache, must-revalidate"})

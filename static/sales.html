@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+<title>명절 판단판 · 쿠폰 성과 — 백년화편</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.0/chart.umd.min.js"></script>
+<style>
+:root {
+  --bg:#F9FAFB;--surface:#fff;--surface2:#F2F4F6;
+  --border:#E5E8EB;--text:#191F28;--text2:#333D4B;--text3:#6B7684;--text4:#B0B8C1;
+  --brand:#F5820D;--brand-bg:#FFF4E6;--blue:#3182F6;--blue-bg:#EBF3FE;
+  --red:#F04452;--red-bg:#FFF0F0;--green:#00A86B;--green-bg:#E8FAF4;--amber:#F59E0B;--amber-bg:#FFFAEB;
+  --sh-xs:0 1px 2px rgba(0,0,0,.05);--sh-md:0 4px 16px rgba(0,0,0,.09);
+}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+body{font-family:-apple-system,BlinkMacSystemFont,'Apple SD Gothic Neo','Pretendard','Noto Sans KR',sans-serif;background:var(--bg);color:var(--text);min-height:100vh;-webkit-font-smoothing:antialiased}
+.top-bar{position:sticky;top:0;z-index:100;height:56px;background:var(--surface);border-bottom:1px solid var(--border);display:flex;align-items:center;padding:0 20px;gap:12px;box-shadow:var(--sh-xs)}
+.back-btn{width:32px;height:32px;border-radius:50%;border:1.5px solid var(--border);display:flex;align-items:center;justify-content:center;text-decoration:none;color:var(--text2);font-size:18px;flex-shrink:0}
+.back-btn:hover{border-color:var(--brand);color:var(--brand);background:var(--brand-bg)}
+.page-title{font-size:15px;font-weight:800;letter-spacing:-.4px}
+.tabs{display:flex;background:var(--surface2);border-radius:10px;padding:3px;gap:2px;margin-left:8px}
+.tab{height:30px;padding:0 14px;border-radius:8px;border:none;background:transparent;font-family:inherit;font-size:12px;font-weight:700;color:var(--text3);cursor:pointer}
+.tab.active{background:var(--brand);color:#fff;box-shadow:0 2px 8px rgba(245,130,13,.35)}
+.content{max-width:1000px;margin:0 auto;padding:16px 20px 80px}
+.sample{background:var(--amber-bg);border:1.5px solid rgba(245,158,11,.35);color:#9A6200;border-radius:12px;padding:10px 14px;font-size:12px;font-weight:700;margin-bottom:16px}
+.section{margin-bottom:22px}
+.section-title{font-size:11px;font-weight:700;color:var(--text4);letter-spacing:1.2px;margin-bottom:10px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.tip{font-size:10px;color:var(--text4);font-weight:400;letter-spacing:0}
+.kpi-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px}
+.kpi{background:var(--surface);border:1.5px solid var(--border);border-radius:16px;padding:16px}
+.kpi-label{font-size:11px;font-weight:700;color:var(--text3);margin-bottom:8px}
+.kpi-val{font-size:28px;font-weight:900;letter-spacing:-1.2px;font-variant-numeric:tabular-nums}
+.kpi-sub{font-size:11px;color:var(--text3);margin-top:4px}
+.up{color:var(--green)}.dn{color:var(--red)}
+.card{background:var(--surface);border:1.5px solid var(--border);border-radius:16px;padding:18px}
+.chart-wrap{position:relative;height:280px}
+.pills{display:flex;gap:6px}
+.pb{height:26px;padding:0 12px;border-radius:50px;border:1.5px solid var(--border);background:transparent;font-family:inherit;font-size:11px;font-weight:600;color:var(--text3);cursor:pointer}
+.pb.active{background:var(--blue);border-color:var(--blue);color:#fff}
+table{width:100%;border-collapse:collapse;font-size:12px;font-variant-numeric:tabular-nums}
+th{text-align:right;font-size:11px;color:var(--text3);font-weight:700;padding:8px 10px;border-bottom:1.5px solid var(--border);white-space:nowrap}
+td{text-align:right;padding:9px 10px;border-bottom:1px solid var(--border);white-space:nowrap}
+th:first-child,td:first-child{text-align:left}
+tr.bad td{background:var(--red-bg);color:var(--red);font-weight:700}
+.table-wrap{overflow-x:auto}
+.bar{display:inline-block;height:8px;border-radius:4px;background:var(--blue);vertical-align:middle;margin-right:6px}
+.tag{display:inline-block;font-size:10px;font-weight:800;padding:2px 8px;border-radius:50px}
+.tag.keep{background:var(--green-bg);color:var(--green)}.tag.drop{background:var(--red-bg);color:var(--red)}.tag.mid{background:var(--surface2);color:var(--text3)}
+.hidden{display:none}
+@media(max-width:600px){.top-bar{padding:0 12px}.page-title{display:none}.kpi-val{font-size:24px}}
+</style>
+</head>
+<body>
+<div class="top-bar">
+  <a class="back-btn" href="/" title="메인">‹</a>
+  <div class="page-title">판단판</div>
+  <div class="tabs">
+    <button class="tab" id="tab-holiday" onclick="showTab('holiday')">명절 판단판</button>
+    <button class="tab" id="tab-coupon" onclick="showTab('coupon')">쿠폰 성과</button>
+  </div>
+</div>
+
+<div class="content">
+  <div class="sample">예시 자료 — 화면 모양을 보여주기 위한 가짜 숫자입니다. 실제 매출·쿠폰 자료가 아닙니다.</div>
+
+  <!-- 명절 판단판 -->
+  <div id="pane-holiday">
+    <div class="section">
+      <div class="section-title">설 D-60 ~ D+3 · 작년 설과 비교 <span class="tip" id="todayTip"></span></div>
+      <div class="kpi-grid" id="kpis"></div>
+    </div>
+    <div class="section">
+      <div class="section-title">일별 매출
+        <div class="pills">
+          <button class="pb active" id="mode-d" onclick="setMode('d')">같은 D-며칠끼리</button>
+          <button class="pb" id="mode-w" onclick="setMode('w')">같은 요일끼리</button>
+        </div>
+        <span class="tip" id="modeTip"></span>
+      </div>
+      <div class="card"><div class="chart-wrap"><canvas id="dayChart"></canvas></div></div>
+    </div>
+    <div class="section">
+      <div class="section-title">세트별 누적 매출 (오늘까지) <span class="tip">작년 같은 시점보다 5% 넘게 덜 팔리면 빨간 줄</span></div>
+      <div class="card table-wrap"><table id="setTable"></table></div>
+    </div>
+    <div class="section">
+      <div class="section-title">최근 14일 일별 비교</div>
+      <div class="card table-wrap"><table id="dayTable"></table></div>
+    </div>
+  </div>
+
+  <!-- 쿠폰 성과 -->
+  <div id="pane-coupon" class="hidden">
+    <div class="section">
+      <div class="section-title">지난 시즌 쿠폰 · 효과 순 <span class="tip">효과 = 쿠폰을 쓴 사람 중 90일 안에 다시 산 비율(재구매율)</span></div>
+      <div class="kpi-grid" id="couponKpis"></div>
+    </div>
+    <div class="section">
+      <div class="section-title">쿠폰별 한 줄 보기
+        <div class="pills">
+          <button class="pb active" id="sort-rebuy" onclick="sortCoupons('rebuy')">효과 순</button>
+          <button class="pb" id="sort-sales" onclick="sortCoupons('sales')">매출 순</button>
+          <button class="pb" id="sort-users" onclick="sortCoupons('users')">쓴 사람 순</button>
+        </div>
+      </div>
+      <div class="card table-wrap"><table id="couponTable"></table></div>
+    </div>
+  </div>
+</div>
+
+<script>
+// ───────── 예시 자료 (가짜 숫자, 고정 시드라 매번 같게 나옴) ─────────
+function rng(seed){return function(){seed=(seed*1664525+1013904223)%4294967296;return seed/4294967296;}}
+const won=n=>Math.round(n).toLocaleString('ko-KR')+'원';
+const man=n=>(n/10000).toLocaleString('ko-KR',{maximumFractionDigits:0})+'만';
+const pct=n=>(n>=0?'+':'')+n.toFixed(1)+'%';
+const DAYS=['일','월','화','수','목','금','토'];
+const addDays=(d,n)=>{const x=new Date(d);x.setDate(x.getDate()+n);return x;};
+const md=d=>(d.getMonth()+1)+'/'+d.getDate()+'('+DAYS[d.getDay()]+')';
+
+const SEOL_THIS=new Date(2027,1,6), SEOL_LAST=new Date(2026,1,17); // 설날
+const TODAY_D=-21; // 예시: 오늘을 설 D-21로 가정
+const SETS=[
+  {name:'밥알찹쌀떡 선물세트',share:.34,g:1.12},
+  {name:'명절 모둠떡 세트',share:.24,g:1.06},
+  {name:'흑임자 인절미 세트',share:.16,g:.88},
+  {name:'영양찰떡 세트',share:.14,g:1.02},
+  {name:'약과·떡 혼합세트',share:.12,g:.91},
+];
+const WD=[.85,1.05,1,1,1.02,1.1,.9]; // 요일별 차이
+function bump(D){ // 설 가까울수록 매출이 오르고 설 직전 마감 뒤 꺼짐
+  if(D>=-2) return .35;
+  return 1+5.5*Math.exp((D+6)/7.5);
+}
+function daySales(seollal,D,growth,seed){
+  const d=addDays(seollal,D), r=rng(seed+D*7919+1000)();
+  return 1800000*bump(D)*WD[d.getDay()]*growth*(.9+.2*r);
+}
+const RANGE=[];for(let D=-60;D<=3;D++)RANGE.push(D);
+const lastByD={}, thisByD={};
+RANGE.forEach(D=>{lastByD[D]=daySales(SEOL_LAST,D,1,11); if(D<=TODAY_D) thisByD[D]=daySales(SEOL_THIS,D,1.04,29);});
+// 같은 요일 비교: 작년 같은 D 근처(±3일)에서 올해 그날과 요일이 같은 날
+function lastSameWeekday(D){
+  const wd=addDays(SEOL_THIS,D).getDay();
+  for(let k=0;k<=3;k++){for(const s of [k,-k]){const d=addDays(SEOL_LAST,D+s);if(d.getDay()===wd)return {D:D+s,v:daySales(SEOL_LAST,D+s,1,11),date:d};}}
+}
+let mode='d', chart;
+function lastFor(D){return mode==='d'?{D,v:lastByD[D],date:addDays(SEOL_LAST,D)}:lastSameWeekday(D);}
+
+function renderHoliday(){
+  const today=addDays(SEOL_THIS,TODAY_D);
+  document.getElementById('todayTip').textContent=`예시 기준일 ${md(today)} = 설 D${TODAY_D} · 올해 설 ${md(SEOL_THIS)} · 작년 설 ${md(SEOL_LAST)}`;
+  document.getElementById('modeTip').textContent=mode==='d'?'작년 설 기준 같은 D-며칠 날과 비교':'작년 같은 D-며칠 앞뒤 3일 안에서 요일이 같은 날과 비교';
+  const done=RANGE.filter(D=>D<=TODAY_D);
+  const tyCum=done.reduce((s,D)=>s+thisByD[D],0), lyCum=done.reduce((s,D)=>s+lastFor(D).v,0);
+  const last7=done.slice(-7), ty7=last7.reduce((s,D)=>s+thisByD[D],0), ly7=last7.reduce((s,D)=>s+lastFor(D).v,0);
+  const tyT=thisByD[TODAY_D], lyT=lastFor(TODAY_D).v;
+  const setRows=SETS.map((s,i)=>{const ty=tyCum*s.share*s.g/SETS.reduce((a,b)=>a+b.share*b.g,0);const ly=lyCum*s.share;return {...s,ty,ly,chg:(ty/ly-1)*100};});
+  const weak=setRows.filter(r=>r.chg<-5).length;
+  const k=(label,val,sub,cls)=>`<div class="kpi"><div class="kpi-label">${label}</div><div class="kpi-val ${cls||''}">${val}</div><div class="kpi-sub">${sub}</div></div>`;
+  const c=n=>n>=0?'up':'dn';
+  const chgCum=(tyCum/lyCum-1)*100, chg7=(ty7/ly7-1)*100, chgT=(tyT/lyT-1)*100;
+  document.getElementById('kpis').innerHTML=
+    k('누적 매출 (D-60~오늘)',pct(chgCum),`올해 ${man(tyCum)} · 작년 ${man(lyCum)}`,c(chgCum))+
+    k('최근 7일',pct(chg7),`올해 ${man(ty7)} · 작년 ${man(ly7)}`,c(chg7))+
+    k(`오늘 (D${TODAY_D})`,pct(chgT),`올해 ${man(tyT)} · 작년 ${man(lyT)}`,c(chgT))+
+    k('덜 팔리는 세트',weak+'개',weak?'아래 표 빨간 줄 확인':'모두 작년 수준 이상',weak?'dn':'up');
+
+  const labels=RANGE.map(D=>'D'+(D>=0?'+':'')+D);
+  const lyData=RANGE.map(D=>Math.round(lastFor(D).v));
+  const tyData=RANGE.map(D=>D<=TODAY_D?Math.round(thisByD[D]):null);
+  if(chart)chart.destroy();
+  chart=new Chart(document.getElementById('dayChart'),{type:'line',
+    data:{labels,datasets:[
+      {label:'올해',data:tyData,borderColor:'#F5820D',backgroundColor:'rgba(245,130,13,.12)',borderWidth:2.5,pointRadius:0,tension:.3,fill:true},
+      {label:mode==='d'?'작년 (같은 D)':'작년 (같은 요일)',data:lyData,borderColor:'#B0B8C1',borderDash:[5,4],borderWidth:2,pointRadius:0,tension:.3}]},
+    options:{responsive:true,maintainAspectRatio:false,interaction:{mode:'index',intersect:false},
+      plugins:{legend:{position:'top',align:'end',labels:{boxWidth:12,font:{size:11}}},
+        tooltip:{callbacks:{label:x=>x.dataset.label+': '+(x.raw==null?'-':won(x.raw))}}},
+      scales:{x:{ticks:{maxTicksLimit:12,font:{size:10}},grid:{display:false}},
+        y:{ticks:{callback:v=>man(v),font:{size:10}},grid:{color:'#F2F4F6'}}}}});
+
+  setRows.sort((a,b)=>a.chg-b.chg);
+  document.getElementById('setTable').innerHTML='<tr><th>세트</th><th>올해 누적</th><th>작년 같은 시점</th><th>증감</th><th>할 일</th></tr>'+
+    setRows.map(r=>`<tr class="${r.chg<-5?'bad':''}"><td>${r.name}</td><td>${won(r.ty)}</td><td>${won(r.ly)}</td><td>${pct(r.chg)}</td><td>${r.chg<-5?'쿠폰·광고 조정 검토':'-'}</td></tr>`).join('');
+
+  document.getElementById('dayTable').innerHTML='<tr><th>날짜(올해)</th><th>D</th><th>올해</th><th>비교한 작년 날</th><th>작년</th><th>증감</th></tr>'+
+    done.slice(-14).reverse().map(D=>{const l=lastFor(D),t=thisByD[D],ch=(t/l.v-1)*100;
+      return `<tr><td>${md(addDays(SEOL_THIS,D))}</td><td>D${D}</td><td>${won(t)}</td><td>${md(l.date)} (D${l.D})</td><td>${won(l.v)}</td><td class="${ch>=0?'up':'dn'}">${pct(ch)}</td></tr>`;}).join('');
+}
+function setMode(m){mode=m;document.getElementById('mode-d').classList.toggle('active',m==='d');document.getElementById('mode-w').classList.toggle('active',m==='w');renderHoliday();}
+
+// 쿠폰 (예시)
+const COUPONS=[
+  {name:'설 선물세트 10% 할인',users:412,sales:31800000,rebuy:.27},
+  {name:'첫 구매 3,000원',users:688,sales:24100000,rebuy:.19},
+  {name:'카카오 친구 5% 할인',users:355,sales:15600000,rebuy:.31},
+  {name:'재구매 감사 5,000원',users:201,sales:12900000,rebuy:.42},
+  {name:'무료배송 쿠폰',users:540,sales:20300000,rebuy:.12},
+  {name:'리뷰 작성 2,000원',users:163,sales:6100000,rebuy:.36},
+  {name:'명절 대량주문 15%',users:48,sales:18700000,rebuy:.08},
+];
+let sortKey='rebuy';
+function renderCoupons(){
+  const list=[...COUPONS].sort((a,b)=>b[sortKey]-a[sortKey]);
+  const totU=COUPONS.reduce((s,c)=>s+c.users,0), totS=COUPONS.reduce((s,c)=>s+c.sales,0);
+  const avgR=COUPONS.reduce((s,c)=>s+c.rebuy*c.users,0)/totU;
+  const best=[...COUPONS].sort((a,b)=>b.rebuy-a.rebuy)[0];
+  const k=(label,val,sub)=>`<div class="kpi"><div class="kpi-label">${label}</div><div class="kpi-val">${val}</div><div class="kpi-sub">${sub}</div></div>`;
+  document.getElementById('couponKpis').innerHTML=
+    k('쿠폰 쓴 사람',totU.toLocaleString('ko-KR')+'명',`쿠폰 ${COUPONS.length}종`)+
+    k('쿠폰 주문 매출',man(totS),'취소·반품 뺀 금액')+
+    k('평균 재구매율',(avgR*100).toFixed(1)+'%','90일 안에 다시 산 비율')+
+    k('효과 1위',(best.rebuy*100).toFixed(0)+'%',best.name);
+  const maxR=Math.max(...COUPONS.map(c=>c.rebuy));
+  document.getElementById('couponTable').innerHTML='<tr><th>쿠폰</th><th>쓴 사람</th><th>매출</th><th>1인당 매출</th><th style="text-align:left">재구매율</th><th>다음 시즌</th></tr>'+
+    list.map(c=>{const tag=c.rebuy>=avgR*1.15?'<span class="tag keep">다시 쓰기</span>':c.rebuy<avgR*.7?'<span class="tag drop">빼기 검토</span>':'<span class="tag mid">보류</span>';
+      return `<tr><td>${c.name}</td><td>${c.users.toLocaleString('ko-KR')}명</td><td>${won(c.sales)}</td><td>${won(c.sales/c.users)}</td><td style="text-align:left"><span class="bar" style="width:${Math.round(c.rebuy/maxR*80)}px"></span>${(c.rebuy*100).toFixed(0)}%</td><td>${tag}</td></tr>`;}).join('');
+}
+function sortCoupons(k){sortKey=k;['rebuy','sales','users'].forEach(x=>document.getElementById('sort-'+x).classList.toggle('active',x===k));renderCoupons();}
+
+function showTab(t){
+  ['holiday','coupon'].forEach(x=>{document.getElementById('pane-'+x).classList.toggle('hidden',x!==t);document.getElementById('tab-'+x).classList.toggle('active',x===t);});
+  if(location.hash!=='#'+t)history.replaceState(null,'','#'+t);
+}
+renderHoliday();renderCoupons();
+showTab(location.hash==='#coupon'?'coupon':'holiday');
+</script>
+</body>
+</html>
