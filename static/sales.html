@@ -91,15 +91,25 @@ tr.bad td{background:var(--red-bg);color:var(--red);font-weight:700}
       <div class="card table-wrap" id="setTables"></div>
     </div>
     <div class="section">
+      <div class="section-title">시장 전체 식품 온라인 거래액 (통계청) <span class="tip">통계청 온라인쇼핑동향 · 음·식료품+농축수산물 · 전년 같은 달 대비 · 매달 초 전전달 자료 공개</span></div>
+      <div class="kpi-grid" id="mktKpis"></div>
+      <div class="card table-wrap" style="margin-top:10px"><table id="mktTable"></table></div>
+    </div>
+    <div class="section">
       <div class="section-title">빠진 자료</div>
-      <div class="empty">세트별 같은 시점(같은 D-며칠) 비교 — 자료 없음(수집 중)<br>통계청 온라인쇼핑동향(시장 전체 식품 거래액) 비교 — 자료 없음(수집 중)</div>
+      <div class="empty">세트별 같은 시점(같은 D-며칠) 비교 — 자료 없음(수집 중)<br>통계청 11월·12월 — 아직 통계청 공개 전</div>
     </div>
   </div>
 
   <!-- 쿠폰 성과 -->
   <div id="pane-coupon" class="hidden">
     <div class="section">
-      <div class="section-title">지난 설(2026) 쿠폰 <span class="tip">고도몰 쿠폰 발급내역 화면 값 · 설 관련 21개 + 카톡 친구 쿠폰 1개</span></div>
+      <div class="section-title"><span id="couponTitle">쿠폰</span>
+        <div class="pills">
+          <button class="pb active" id="grp-last" onclick="setGroup('last')">지난 겨울·설 (25.11~26.2)</button>
+          <button class="pb" id="grp-now" onclick="setGroup('now')">올해 쿠폰 (26.3~)</button>
+        </div>
+        <span class="tip">고도몰 쿠폰 발급내역 화면 값 · 쿠폰 시작일(생성일) 기준으로 나눔</span></div>
       <div class="kpi-grid" id="couponKpis"></div>
     </div>
     <div class="section">
@@ -113,8 +123,12 @@ tr.bad td{background:var(--red-bg);color:var(--red);font-weight:700}
       <div class="card table-wrap"><table id="couponTable"></table></div>
     </div>
     <div class="section">
+      <div class="section-title">재구매 고객 주문 비중 (월별) <span class="tip">고도몰 통계 '일별 재구매율(주문매출)' 월 합계 · 2회 이상 구매한 회원의 주문 ÷ 전체 주문(비회원 포함) · 쿠폰별 값 아님</span></div>
+      <div class="card table-wrap"><table id="repTable"></table></div>
+    </div>
+    <div class="section">
       <div class="section-title">빠진 자료</div>
-      <div class="empty">90일 재구매율 — 자료 없음(수집 중)<br>지난 설 쿠폰 6개(440, 434~438) — 자료 없음(수집 중)<br>올해 사용 중인 쿠폰 16개 — 자료 없음(수집 중)</div>
+      <div class="empty">쿠폰별 90일 재구매율 — 자료 없음(쿠폰 쓴 회원의 이후 주문을 회원별로 봐야 해서 통계 화면에 없음)<br>쿠폰 3개(친구추천 521·522, 12월 생일 513, 발급 2~9건) — 자료 없음(수집 중)</div>
     </div>
   </div>
 </div>
@@ -202,9 +216,13 @@ function renderSets(){
   }).join('');
 }
 
-function couponList(){return (DATA.coupon_perf||[]).map(c=>({code:c.code,name:c.coupon,target:c.target,issued:num(c.issued),users:num(c.used_members),rate:num(c.use_rate_pct),sales:num(c.coupon_sales),per:num(c.sales_per_use)}));}
+let group='last';
+const inGroup=c=>group==='last'?(c.start>='2025-11-01'&&c.start<='2026-02-28'):(c.start>='2026-03-01');
+function couponList(){return (DATA.coupon_perf||[]).map(c=>({code:c.code,name:c.coupon,target:c.target,start:String(c.start||''),issued:num(c.issued),users:num(c.used_members),rate:num(c.use_rate_pct),sales:num(c.coupon_sales),per:num(c.sales_per_use)})).filter(inGroup);}
+function setGroup(g){group=g;['last','now'].forEach(x=>document.getElementById('grp-'+x).classList.toggle('active',x===g));renderCoupons();}
 function renderCoupons(){
   const C=couponList();
+  document.getElementById('couponTitle').textContent=(group==='last'?'지난 겨울·설 쿠폰':'올해 쿠폰 (12월 쿠폰은 진행 중 값)')+` ${C.length}개`;
   if(!C.length){document.getElementById('couponKpis').innerHTML=`<div class="empty">쿠폰 ${NA}</div>`;document.getElementById('couponTable').innerHTML='';return;}
   const totU=C.reduce((s,c)=>s+(c.users||0),0), totS=C.reduce((s,c)=>s+(c.sales||0),0);
   const best=[...C].sort((a,b)=>(b.rate||0)-(a.rate||0))[0];
@@ -212,14 +230,35 @@ function renderCoupons(){
     kpi('쿠폰 쓴 회원 (합)',totU.toLocaleString('ko-KR')+'명',`쿠폰 ${C.length}종 · 여러 쿠폰을 쓴 회원은 중복`)+
     kpi('쿠폰사용매출 (합)',man(totS),'주문 하나에 쿠폰이 여럿이면 중복될 수 있음 [추정]')+
     kpi('사용률 1위',W(best.rate,n=>n.toFixed(1)+'%'),esc(best.name))+
-    kpi('90일 재구매율','<span class="na" style="font-size:18px">자료 없음</span>','수집 중');
+    kpi('쿠폰별 90일 재구매율','<span class="na" style="font-size:18px">자료 없음</span>','통계 화면에 없음 · 아래 월별 재구매 비중 참고');
   const list=[...C].sort((a,b)=>(b[sortKey]||0)-(a[sortKey]||0));
   const maxR=Math.max(...C.map(c=>c.rate||0))||1;
-  document.getElementById('couponTable').innerHTML='<tr><th>쿠폰</th><th>대상</th><th>발급</th><th>쓴 회원</th><th style="text-align:left">사용률</th><th>쿠폰사용매출</th><th>쓴 회원 1명당</th><th>재구매율</th></tr>'+
-    list.map(c=>`<tr><td>${esc(c.code)} ${esc(c.name)}${c.code==='455'?' <span class="tip">[확인 필요: 대량·기업 주문 섞였을 수 있음]</span>':''}</td><td>${esc(c.target)}</td><td>${W(c.issued,n=>n.toLocaleString('ko-KR'))}</td><td>${W(c.users,n=>n.toLocaleString('ko-KR')+'명')}</td><td style="text-align:left">${W(c.rate,n=>`<span class="bar" style="width:${Math.round(n/maxR*80)}px"></span>${n.toFixed(2)}%`)}</td><td>${W(c.sales,won)}</td><td>${W(c.per,won)}</td><td>${NA}</td></tr>`).join('');
+  document.getElementById('couponTable').innerHTML='<tr><th>쿠폰</th><th>대상</th><th>발급</th><th>쓴 회원</th><th style="text-align:left">사용률</th><th>쿠폰사용매출</th><th>쓴 회원 1명당</th><th>시작일</th></tr>'+
+    list.map(c=>`<tr><td>${esc(c.code)} ${esc(c.name)}${c.code==='455'?' <span class="tip">[확인 필요: 대량·기업 주문 섞였을 수 있음]</span>':''}</td><td>${esc(c.target)}</td><td>${W(c.issued,n=>n.toLocaleString('ko-KR'))}</td><td>${W(c.users,n=>n.toLocaleString('ko-KR')+'명')}</td><td style="text-align:left">${W(c.rate,n=>`<span class="bar" style="width:${Math.round(n/maxR*80)}px"></span>${n.toFixed(2)}%`)}</td><td>${W(c.sales,won)}</td><td>${W(c.per,won)}</td><td>${esc(c.start)}</td></tr>`).join('');
 }
 function sortCoupons(k){sortKey=k;['rate','sales','users'].forEach(x=>document.getElementById('sort-'+x).classList.toggle('active',x===k));renderCoupons();}
 
+function renderMarket(){
+  const R=(DATA.kosis_online_food||[]).map(r=>({m:r['월'],food:num(r['식품합계_백만원']),foodY:num(r['식품합계_전년비%']),all:num(r['전체_백만원']),allY:num(r['전체_전년비%'])})).filter(r=>r.m&&r.food!=null).sort((a,b)=>a.m<b.m?-1:1);
+  const k=document.getElementById('mktKpis'),t=document.getElementById('mktTable');
+  if(!R.length){k.innerHTML=`<div class="empty">통계청 ${NA}</div>`;t.innerHTML='';return;}
+  const L=R[R.length-1],jo=n=>(n/1e6).toFixed(2)+'조원',ym=m=>m.slice(2,4)+'년 '+(+m.slice(5))+'월';
+  const cls=n=>n==null?'':(n>=0?'up':'dn'),yy=n=>n==null?'<span class="na">자료 없음</span>':pct(n);
+  k.innerHTML=kpi(`식품 온라인 거래액 (${ym(L.m)})`,jo(L.food),`전년 같은 달 대비 ${L.foodY==null?'자료 없음':pct(L.foodY)}`,cls(L.foodY))+
+    kpi(`온라인쇼핑 전체 (${ym(L.m)})`,W(L.allY,pct),'전년 같은 달 대비 · 식품이 전체보다 높으면 식품 쪽 수요가 더 큼',cls(L.allY));
+  const want=['2025-12','2026-01','2026-02'];
+  const rows=[...R.filter(r=>want.includes(r.m)),...R.slice(-6).filter(r=>!want.includes(r.m))].sort((a,b)=>a.m<b.m?1:-1);
+  t.innerHTML='<tr><th>월</th><th>식품 거래액</th><th>식품 전년비</th><th>전체 전년비</th></tr>'+
+    rows.map(r=>`<tr><td>${ym(r.m)}${want.includes(r.m)?' <span class="tip">작년 설 시즌</span>':''}</td><td>${jo(r.food)}</td><td class="${cls(r.foodY)}">${yy(r.foodY)}</td><td class="${cls(r.allY)}">${yy(r.allY)}</td></tr>`).join('');
+}
+function renderRepurchase(){
+  const R=(DATA.repurchase_month||[]).map(r=>({m:r.month,orders:num(r.orders),rep:num(r.repeat_orders),share:num(r.repeat_share_pct),mshare:num(r.repeat_share_member_pct),note:r.note})).filter(r=>r.m).sort((a,b)=>a.m<b.m?1:-1);
+  const t=document.getElementById('repTable');
+  if(!R.length){t.innerHTML=`<tr><td>${NA}</td></tr>`;return;}
+  const c=n=>n.toLocaleString('ko-KR');
+  t.innerHTML='<tr><th>월</th><th>전체 주문</th><th>재구매 고객 주문</th><th>재구매 비중</th><th>회원 주문 중 재구매 비중</th></tr>'+
+    R.map(r=>`<tr><td>${esc(r.m)}${r.note?` <span class="tip">${esc(r.note)}</span>`:''}</td><td>${W(r.orders,c)}</td><td>${W(r.rep,c)}</td><td>${W(r.share,n=>n.toFixed(1)+'%')}</td><td>${W(r.mshare,n=>n.toFixed(1)+'%')}</td></tr>`).join('');
+}
 function showTab(t){
   ['holiday','coupon'].forEach(x=>{document.getElementById('pane-'+x).classList.toggle('hidden',x!==t);document.getElementById('tab-'+x).classList.toggle('active',x===t);});
   if(location.hash!=='#'+t)history.replaceState(null,'','#'+t);
@@ -227,9 +266,9 @@ function showTab(t){
 showTab(location.hash==='#coupon'?'coupon':'holiday');
 fetch('/api/sales/data',{cache:'no-store'}).then(r=>r.json()).then(d=>{
   DATA=d;
-  document.getElementById('note').innerHTML='실제 자료 · 출처: 고도몰 관리자 통계 화면 값(일별 매출통계·상품별 주문통계·쿠폰 발급내역) · <b>주문일 기준, 취소 금액 제외, 자사몰만</b> · 매출금액 = 주문금액 − 적립금·할인 − 배송비 · 설: 2026-02-17, 2027-02-06 [확인 필요] · 마지막 날은 조회 시각 기준 진행 중 값'+
+  document.getElementById('note').innerHTML='실제 자료 · 출처: 고도몰 관리자 통계 화면 값(일별 매출통계·상품별 주문통계·쿠폰 발급내역·일별 재구매율) + 통계청 온라인쇼핑동향 · <b>주문일 기준, 취소 금액 제외, 자사몰만</b> · 매출금액 = 주문금액 − 적립금·할인 − 배송비 · 설: 2026-02-17, 2027-02-06 [확인 필요] · 마지막 날은 조회 시각 기준 진행 중 값'+
     (d.missing&&d.missing.length?` · <span class="na">빠진 파일: ${esc(d.missing.join(', '))}</span>`:'');
-  prep();renderHoliday();renderSets();renderCoupons();
+  prep();renderHoliday();renderSets();renderMarket();renderCoupons();renderRepurchase();
 }).catch(()=>{document.getElementById('note').innerHTML=NA;});
 </script>
 </body>
