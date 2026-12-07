@@ -267,6 +267,24 @@ async def dashboard():
 @app.get("/sales")
 async def sales_page():
     return FileResponse("static/sales.html", headers={"Cache-Control":"no-store, no-cache, must-revalidate"})
+
+# 명절 판단판·쿠폰 성과: 고도몰 통계 화면에서 옮긴 실제 CSV. 공개 저장소라 자료는 git이 아닌 서버 data/sales 에만 둔다.
+SALES_DIR = DATA_PATH.parent / "sales"
+SALES_FILES = ("holiday_daily", "set_orders", "coupon_perf")
+
+def _read_sales_csv(name):
+    import csv
+    path = SALES_DIR / f"{name}.csv"
+    if not path.exists():
+        return None
+    with open(path, encoding="utf-8-sig", newline="") as f:
+        return list(csv.DictReader(f))
+
+@app.get("/api/sales/data")
+async def sales_data():
+    out = {name: _read_sales_csv(name) for name in SALES_FILES}
+    out["missing"] = [name for name in SALES_FILES if out[name] is None]
+    return JSONResponse(out, headers={"Cache-Control": "no-store"})
 @app.get("/insights")
 async def insights():
     return FileResponse("static/insights.html", headers={"Cache-Control":"no-store, no-cache, must-revalidate"})
