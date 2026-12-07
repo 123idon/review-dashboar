@@ -15,7 +15,7 @@ class SalesApiTests(unittest.IsolatedAsyncioTestCase):
                 out = json.loads((await main.sales_data()).body)
             self.assertEqual(out["coupon_perf"], [{"code": "441", "coupon": "쿠폰", "used_members": "5113"}])
             self.assertIsNone(out["holiday_daily"])
-            self.assertEqual(out["missing"], ["holiday_daily", "set_orders", "repurchase_month", "kosis_online_food"])
+            self.assertEqual(out["missing"], ["holiday_daily", "set_orders", "repurchase_month", "kosis_online_food", "daily_all"])
 
 
 if __name__ == "__main__":

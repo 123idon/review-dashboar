@@ -270,7 +270,7 @@ async def sales_page():
 
 # 명절 판단판·쿠폰 성과: 고도몰 통계 화면에서 옮긴 실제 CSV. 공개 저장소라 자료는 git이 아닌 서버 data/sales 에만 둔다.
 SALES_DIR = DATA_PATH.parent / "sales"
-SALES_FILES = ("holiday_daily", "set_orders", "coupon_perf", "repurchase_month", "kosis_online_food")
+SALES_FILES = ("holiday_daily", "set_orders", "coupon_perf", "repurchase_month", "kosis_online_food", "daily_all")
 
 def _read_sales_csv(name):
     import csv
