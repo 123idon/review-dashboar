@@ -50,6 +50,13 @@ tr.bad td{background:var(--red-bg);color:var(--red);font-weight:700}
 .tag{display:inline-block;font-size:10px;font-weight:800;padding:2px 8px;border-radius:50px}
 .tag.keep{background:var(--green-bg);color:var(--green)}.tag.drop{background:var(--red-bg);color:var(--red)}.tag.mid{background:var(--surface2);color:var(--text3)}
 .hidden{display:none}
+.ctrl{display:flex;flex-wrap:wrap;gap:8px;align-items:center;background:var(--surface);border:1.5px solid var(--border);border-radius:16px;padding:12px 14px;margin-bottom:12px;font-size:11px;color:var(--text3);font-weight:700}
+.ctrl input,.ctrl select{font-family:inherit;font-size:12px;padding:4px 8px;border-radius:8px;border:1.5px solid var(--border);color:var(--text)}
+.ctrl .grp{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.dl{height:26px;padding:0 10px;border-radius:8px;border:1.5px solid var(--border);background:var(--surface);font-family:inherit;font-size:11px;font-weight:700;color:var(--text2);cursor:pointer;margin-left:auto}
+.dl:hover{border-color:var(--brand);color:var(--brand)}
+th.sort{cursor:pointer;user-select:none}th.sort:hover{color:var(--brand)}th.sort.on{color:var(--brand)}
+.pace{height:10px;background:var(--surface2);border-radius:5px;overflow:hidden;margin-top:8px}.pace>i{display:block;height:100%;background:var(--brand)}
 @media(max-width:600px){.top-bar{padding:0 12px}.page-title{display:none}.kpi-val{font-size:24px}}
 </style>
 </head>
@@ -60,6 +67,7 @@ tr.bad td{background:var(--red-bg);color:var(--red);font-weight:700}
   <div class="tabs">
     <button class="tab" id="tab-holiday" onclick="showTab('holiday')">명절 판단판</button>
     <button class="tab" id="tab-coupon" onclick="showTab('coupon')">쿠폰 성과</button>
+    <button class="tab" id="tab-explore" onclick="showTab('explore')">기간별 매출</button>
   </div>
 </div>
 
@@ -71,6 +79,15 @@ tr.bad td{background:var(--red-bg);color:var(--red);font-weight:700}
     <div class="section">
       <div class="section-title">올해 설(2027) 준비 현황 · 작년 설(2026)과 비교 <span class="tip" id="todayTip"></span></div>
       <div class="kpi-grid" id="kpis"></div>
+    </div>
+    <div class="section">
+      <div class="section-title">설 진도표 · 같은 시점까지 누적 매출 비교 <span class="tip" id="paceTip"></span></div>
+      <div class="kpi-grid" id="paceKpis"></div>
+    </div>
+    <div class="section">
+      <div class="section-title">설 매출 예상치 [추정] <span class="tip" id="fcTip"></span></div>
+      <div class="kpi-grid" id="fcKpis"></div>
+      <div class="card table-wrap" style="margin-top:10px"><table id="fcTable"></table></div>
     </div>
     <div class="section">
       <div class="section-title">일별 매출 (설 D-며칠 기준)
@@ -101,13 +118,34 @@ tr.bad td{background:var(--red-bg);color:var(--red);font-weight:700}
       <div class="card table-wrap" id="setTables"></div>
     </div>
     <div class="section">
-      <div class="section-title">시장 전체 식품 온라인 거래액 (통계청) <span class="tip">통계청 온라인쇼핑동향 · 음·식료품+농축수산물 · 전년 같은 달 대비 · 매달 초 전전달 자료 공개</span></div>
+      <div class="section-title">시장 전체 식품 온라인 거래액 (통계청) <span class="tip">통계청 온라인쇼핑동향 · 음·식료품+농축수산물 · 전년 같은 달 대비 · 매달 초 전전달 자료 공개 · 우리 전년비는 빠진 날 없는 달만 · 설·추석이 든 달이 해마다 바뀌어 1·2·9·10월은 크게 흔들림(명절 비교는 위 설 진도표로)</span></div>
       <div class="kpi-grid" id="mktKpis"></div>
+      <div class="card" style="margin-top:10px"><div class="chart-wrap"><canvas id="mktChart"></canvas></div></div>
       <div class="card table-wrap" style="margin-top:10px"><table id="mktTable"></table></div>
     </div>
     <div class="section">
       <div class="section-title">빠진 자료</div>
       <div class="empty">세트별 같은 시점(같은 D-며칠) 비교 — 자료 없음(수집 중)<br>통계청 11월·12월 — 아직 통계청 공개 전</div>
+    </div>
+  </div>
+
+  <!-- 기간별 매출 -->
+  <div id="pane-explore" class="hidden">
+    <div class="ctrl">
+      <div class="grp">기간 <input type="date" id="exFrom" onchange="exCustom()"> ~ <input type="date" id="exTo" onchange="exCustom()"></div>
+      <div class="grp" id="exQuick"></div>
+    </div>
+    <div class="ctrl">
+      <div class="grp">묶어 보기 <select id="exGroup" onchange="renderExplore()"><option value="d">하루씩</option><option value="w">주별(월~일)</option><option value="m">월별</option><option value="wd">요일별</option></select></div>
+      <div class="grp">비교 기준 <select id="exCmp" onchange="renderExplore()"><option value="ly_wd">작년 같은 요일 (364일 전)</option><option value="ly_date">작년 같은 날짜</option><option value="dday">작년 설·추석 같은 D-며칠</option><option value="prev">바로 앞 같은 길이 기간</option><option value="none">비교 안 함</option></select></div>
+      <div class="grp">그래프 <select id="exMetric" onchange="renderExplore()"><option value="sales">매출금액</option><option value="orders">주문건수</option><option value="aov">주문 1건당 매출</option><option value="coupon">쿠폰할인</option></select></div>
+      <label class="grp"><input type="checkbox" id="exMa" checked onchange="renderExplore()"> 7일 평균선</label>
+    </div>
+    <div class="kpi-grid" id="exKpis"></div>
+    <div class="card" style="margin-top:10px"><div class="chart-wrap"><canvas id="exChart"></canvas></div></div>
+    <div class="section" style="margin-top:12px">
+      <div class="section-title">표 <span class="tip" id="exTip">제목을 누르면 정렬돼요</span><button class="dl" onclick="dlExplore()">엑셀(CSV) 내려받기</button></div>
+      <div class="card table-wrap"><table id="exTable"></table></div>
     </div>
   </div>
 
@@ -119,7 +157,7 @@ tr.bad td{background:var(--red-bg);color:var(--red);font-weight:700}
           <button class="pb active" id="grp-last" onclick="setGroup('last')">지난 겨울·설 (25.11~26.2)</button>
           <button class="pb" id="grp-now" onclick="setGroup('now')">올해 쿠폰 (26.3~)</button>
         </div>
-        <span class="tip">고도몰 쿠폰 발급내역 화면 값 · 쿠폰 시작일(생성일) 기준으로 나눔</span></div>
+        <span class="tip">고도몰 쿠폰 발급내역 화면 값 · 쿠폰 시작일(생성일) 기준으로 나눔</span><button class="dl" onclick="dlCoupons()">엑셀(CSV) 내려받기</button></div>
       <div class="kpi-grid" id="couponKpis"></div>
     </div>
     <div class="section">
@@ -128,12 +166,12 @@ tr.bad td{background:var(--red-bg);color:var(--red);font-weight:700}
           <button class="pb active" id="sort-rate" onclick="sortCoupons('rate')">사용률 순</button>
           <button class="pb" id="sort-sales" onclick="sortCoupons('sales')">매출 순</button>
           <button class="pb" id="sort-users" onclick="sortCoupons('users')">쓴 사람 순</button>
-        </div>
+        </div><span class="tip">표 제목을 눌러도 정렬돼요</span>
       </div>
       <div class="card table-wrap"><table id="couponTable"></table></div>
     </div>
     <div class="section">
-      <div class="section-title">재구매 고객 주문 비중 (월별) <span class="tip">고도몰 통계 '일별 재구매율(주문매출)' 월 합계 · 2회 이상 구매한 회원의 주문 ÷ 전체 주문(비회원 포함) · 쿠폰별 값 아님</span></div>
+      <div class="section-title">재구매 고객 주문 비중 (월별) <span class="tip">고도몰 통계 '일별 재구매율(주문매출)' 월 합계 · 2회 이상 구매한 회원의 주문 ÷ 전체 주문(비회원 포함) · 쿠폰별 값 아님</span><button class="dl" onclick="dlRep()">엑셀(CSV) 내려받기</button></div>
       <div class="card table-wrap"><table id="repTable"></table></div>
     </div>
     <div class="section">
@@ -279,9 +317,9 @@ function renderCoupons(){
     kpi('쿠폰사용매출 (합)',man(totS),'주문 하나에 쿠폰이 여럿이면 중복될 수 있음 [추정]')+
     kpi('사용률 1위',W(best.rate,n=>n.toFixed(1)+'%'),esc(best.name))+
     kpi('쿠폰별 90일 재구매율','<span class="na" style="font-size:18px">자료 없음</span>','통계 화면에 없음 · 아래 월별 재구매 비중 참고');
-  const list=[...C].sort((a,b)=>(b[sortKey]||0)-(a[sortKey]||0));
+  const list=[...C].sort((a,b)=>sortKey==='start'?(a.start<b.start?1:-1):(b[sortKey]||0)-(a[sortKey]||0));
   const maxR=Math.max(...C.map(c=>c.rate||0))||1;
-  document.getElementById('couponTable').innerHTML='<tr><th>쿠폰</th><th>대상</th><th>발급</th><th>쓴 회원</th><th style="text-align:left">사용률</th><th>쿠폰사용매출</th><th>쓴 회원 1명당</th><th>시작일</th></tr>'+
+  document.getElementById('couponTable').innerHTML='<tr><th>쿠폰</th><th>대상</th><th class="sort'+(sortKey==='issued'?' on':'')+'" onclick="sortCoupons(\'issued\')">발급</th><th class="sort'+(sortKey==='users'?' on':'')+'" onclick="sortCoupons(\'users\')">쓴 회원</th><th class="sort'+(sortKey==='rate'?' on':'')+'" style="text-align:left" onclick="sortCoupons(\'rate\')">사용률</th><th class="sort'+(sortKey==='sales'?' on':'')+'" onclick="sortCoupons(\'sales\')">쿠폰사용매출</th><th class="sort'+(sortKey==='per'?' on':'')+'" onclick="sortCoupons(\'per\')">쓴 회원 1명당</th><th class="sort'+(sortKey==='start'?' on':'')+'" onclick="sortCoupons(\'start\')">시작일</th></tr>'+
     list.map(c=>`<tr><td>${esc(c.code)} ${esc(c.name)}${c.code==='455'?' <span class="tip">[확인 필요: 대량·기업 주문 섞였을 수 있음]</span>':''}</td><td>${esc(c.target)}</td><td>${W(c.issued,n=>n.toLocaleString('ko-KR'))}</td><td>${W(c.users,n=>n.toLocaleString('ko-KR')+'명')}</td><td style="text-align:left">${W(c.rate,n=>`<span class="bar" style="width:${Math.round(n/maxR*80)}px"></span>${n.toFixed(2)}%`)}</td><td>${W(c.sales,won)}</td><td>${W(c.per,won)}</td><td>${esc(c.start)}</td></tr>`).join('');
 }
 function sortCoupons(k){sortKey=k;['rate','sales','users'].forEach(x=>document.getElementById('sort-'+x).classList.toggle('active',x===k));renderCoupons();}
@@ -294,10 +332,21 @@ function renderMarket(){
   const cls=n=>n==null?'':(n>=0?'up':'dn'),yy=n=>n==null?'<span class="na">자료 없음</span>':pct(n);
   k.innerHTML=kpi(`식품 온라인 거래액 (${ym(L.m)})`,jo(L.food),`전년 같은 달 대비 ${L.foodY==null?'자료 없음':pct(L.foodY)}`,cls(L.foodY))+
     kpi(`온라인쇼핑 전체 (${ym(L.m)})`,W(L.allY,pct),'전년 같은 달 대비 · 식품이 전체보다 높으면 식품 쪽 수요가 더 큼',cls(L.allY));
+  const OM=ourMonthly(),oy=m=>{const a=OM[m],p=OM[(+m.slice(0,4)-1)+m.slice(4)];return a&&p&&a.full&&p.full&&p.s?(a.s/p.s-1)*100:null;};
+  const last24=R.slice(-24);
+  if(window._mkt)window._mkt.destroy();
+  window._mkt=new Chart(document.getElementById('mktChart'),{type:'line',data:{labels:last24.map(r=>ym(r.m)),datasets:[
+    {label:'우리 자사몰 매출 전년비',data:last24.map(r=>oy(r.m)),borderColor:'#F5820D',borderWidth:2.5,pointRadius:2,tension:.2,spanGaps:false},
+    {label:'시장 식품 온라인 전년비',data:last24.map(r=>r.foodY),borderColor:'#3182F6',borderWidth:2,pointRadius:2,tension:.2},
+    {label:'온라인쇼핑 전체 전년비',data:last24.map(r=>r.allY),borderColor:'#B0B8C1',borderDash:[4,4],borderWidth:1.5,pointRadius:0,tension:.2}]},
+    options:{responsive:true,maintainAspectRatio:false,interaction:{mode:'index',intersect:false},
+      plugins:{legend:{position:'top',align:'end',labels:{boxWidth:12,font:{size:11}}},tooltip:{callbacks:{label:x=>x.dataset.label+': '+(x.raw==null?'자료 없음':pct(x.raw))}}},
+      scales:{x:{ticks:{font:{size:10}},grid:{display:false}},y:{ticks:{callback:v=>v+'%',font:{size:10}},grid:{color:'#F2F4F6'}}}}});
   const want=['2025-12','2026-01','2026-02'];
   const rows=[...R.filter(r=>want.includes(r.m)),...R.slice(-6).filter(r=>!want.includes(r.m))].sort((a,b)=>a.m<b.m?1:-1);
-  t.innerHTML='<tr><th>월</th><th>식품 거래액</th><th>식품 전년비</th><th>전체 전년비</th></tr>'+
-    rows.map(r=>`<tr><td>${ym(r.m)}${want.includes(r.m)?' <span class="tip">작년 설 시즌</span>':''}</td><td>${jo(r.food)}</td><td class="${cls(r.foodY)}">${yy(r.foodY)}</td><td class="${cls(r.allY)}">${yy(r.allY)}</td></tr>`).join('');
+  t.innerHTML='<tr><th>월</th><th>식품 거래액</th><th>식품 전년비</th><th>전체 전년비</th><th>우리 매출</th><th>우리 전년비</th><th>시장보다</th></tr>'+
+    rows.map(r=>{const o=OM[r.m],u=oy(r.m),gap=u!=null&&r.foodY!=null?u-r.foodY:null;
+      return `<tr><td>${ym(r.m)}${want.includes(r.m)?' <span class="tip">작년 설 시즌</span>':''}</td><td>${jo(r.food)}</td><td class="${cls(r.foodY)}">${yy(r.foodY)}</td><td class="${cls(r.allY)}">${yy(r.allY)}</td><td>${o&&o.full?man(o.s):'<span class="na">자료 없음</span>'}</td><td class="${cls(u)}">${yy(u)}</td><td class="${cls(gap)}">${gap==null?'-':(gap>=0?'+':'')+gap.toFixed(1)+'%p'}</td></tr>`;}).join('');
 }
 function renderRepurchase(){
   const R=(DATA.repurchase_month||[]).map(r=>({m:r.month,orders:num(r.orders),rep:num(r.repeat_orders),share:num(r.repeat_share_pct),mshare:num(r.repeat_share_member_pct),note:r.note})).filter(r=>r.m).sort((a,b)=>a.m<b.m?1:-1);
@@ -307,16 +356,182 @@ function renderRepurchase(){
   t.innerHTML='<tr><th>월</th><th>전체 주문</th><th>재구매 고객 주문</th><th>재구매 비중</th><th>회원 주문 중 재구매 비중</th></tr>'+
     R.map(r=>`<tr><td>${esc(r.m)}${r.note?` <span class="tip">${esc(r.note)}</span>`:''}</td><td>${W(r.orders,c)}</td><td>${W(r.rep,c)}</td><td>${W(r.share,n=>n.toFixed(1)+'%')}</td><td>${W(r.mshare,n=>n.toFixed(1)+'%')}</td></tr>`).join('');
 }
+// ── 공통: CSV 내려받기(엑셀에서 한글 깨지지 않게 BOM) ──
+function dlCSV(name,head,rows){
+  const q=v=>{const t=String(v??'');return /[",\n]/.test(t)?'"'+t.replace(/"/g,'""')+'"':t;};
+  const body='﻿'+[head,...rows].map(r=>r.map(q).join(',')).join('\r\n');
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([body],{type:'text/csv;charset=utf-8'}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+}
+// ── 날짜 계산(UTC로 해서 시간대 영향 없음) ──
+const dParse=s=>{const [y,m,d]=s.split('-').map(Number);return Date.UTC(y,m-1,d);};
+const dFmt=t=>new Date(t).toISOString().slice(0,10);
+const dAdd=(s,n)=>dFmt(dParse(s)+n*864e5);
+const dDiff=(a,b)=>Math.round((dParse(b)-dParse(a))/864e5);
+
+// ── 설 진도표·예상치 ──
+// 해마다 설 D-130~cut 누적과, 그 해 설 D-60~D+3 전체 매출. 비율로 올해 범위를 잡는다.
+function seolWindows(cut){
+  const by={};(DATA.holiday_daily||[]).forEach(r=>{const D=num(r.d_day),v=num(r.sales_amount);if(D==null||v==null)return;(by[r.season]=by[r.season]||{})[D]=v;});
+  const sum=(m,a,b)=>{let s=0;for(let D=a;D<=b;D++){if(m[D]==null)return null;s+=m[D];}return s;};
+  return Object.keys(by).sort().map(y=>({y,cum:sum(by[y],-130,cut),full:sum(by[y],-60,3),pre:sum(by[y],-130,-61)}));
+}
+function renderPace(){
+  const pk=document.getElementById('paceKpis'),fk=document.getElementById('fcKpis'),ft=document.getElementById('fcTable');
+  if(!TY.length){pk.innerHTML=fk.innerHTML=`<div class="empty">${NA}</div>`;ft.innerHTML='';return;}
+  const cut=TY[TY.length-1].D, W_=seolWindows(cut), cur=W_.find(w=>w.y==='2027설');
+  document.getElementById('paceTip').textContent=`설 ${dlab(-130)}~${dlab(cut)} 누적 · 해마다 같은 D-며칠까지 · 마지막 날(${md(TY[TY.length-1].date)})은 조회 시각 기준 진행 중`;
+  if(!cur||cur.cum==null){pk.innerHTML=`<div class="empty">올해 ${dlab(-130)}부터 자료 ${NA}</div>`;fk.innerHTML='';ft.innerHTML='';return;}
+  const past=W_.filter(w=>w.y!=='2027설'&&w.cum!=null).reverse();
+  pk.innerHTML=kpi(`올해 2027설 (${dlab(-130)}~${dlab(cut)})`,man(cur.cum),won(cur.cum))+
+    past.map(w=>{const c=(cur.cum/w.cum-1)*100;return kpi(`${esc(w.y)} 같은 시점 대비`,pct(c),`${esc(w.y)} 같은 시점 ${man(w.cum)}`,c>=0?'up':'dn');}).join('');
+  const L=past[0];
+  if(L&&L.full){const r=Math.min(100,cur.cum/(L.cum+L.full)*100);
+    pk.innerHTML+=`<div class="kpi"><div class="kpi-label">작년 설 흐름이면 지금 어디쯤?</div><div class="kpi-val">${r.toFixed(0)}%</div><div class="kpi-sub">올해 누적 ÷ 작년 ${dlab(-130)}~D+3 전체(${man(L.cum+L.full)}) · 남은 날이 시즌 매출 대부분</div><div class="pace"><i style="width:${r}%"></i></div></div>`;}
+  const base=past.filter(w=>w.full!=null&&w.cum);
+  document.getElementById('fcTip').textContent=`과거 설마다 'D-60~D+3 매출 ÷ 같은 시점(${dlab(-130)}~${dlab(cut)})까지 누적'을 구해 올해 누적에 곱함 · 통계 모형 아님, 참고용`;
+  if(!base.length){fk.innerHTML=`<div class="empty">비교할 과거 설 ${NA}</div>`;ft.innerHTML='';return;}
+  const rs=base.map(w=>w.full/w.cum), lo=Math.min(...rs), hi=Math.max(...rs), mid=rs.reduce((a,b)=>a+b,0)/rs.length;
+  fk.innerHTML=kpi('2027설 D-60~D+3 예상 [추정]',`${(cur.cum*lo/1e8).toFixed(1)}~${(cur.cum*hi/1e8).toFixed(1)}억`,`과거 ${base.length}번 설 비율 ${lo.toFixed(2)}~${hi.toFixed(2)}배 적용`)+
+    kpi('가운데 값 [추정]',(cur.cum*mid/1e8).toFixed(1)+'억',`평균 비율 ${mid.toFixed(2)}배`)+
+    (L&&L.full?kpi('작년 2026설 실제',(L.full/1e8).toFixed(1)+'억','D-60~D+3 실제 매출'):'');
+  ft.innerHTML=`<tr><th>해</th><th>${dlab(-130)}~${dlab(cut)} 누적</th><th>D-60~D+3 실제</th><th>비율</th><th>이 비율이면 올해</th></tr>`+
+    base.map(w=>`<tr><td>${esc(w.y)}</td><td>${won(w.cum)}</td><td>${won(w.full)}</td><td>${(w.full/w.cum).toFixed(2)}배</td><td>${(cur.cum*w.full/w.cum/1e8).toFixed(1)}억 [추정]</td></tr>`).join('');
+}
+
+// ── 기간별 매출 ──
+let ALL=[],ALLi={},exChart,exSort={k:'key',d:1},exRows=[];
+function prepAll(){
+  ALL=(DATA.daily_all||[]).map(r=>({date:r.date,wd:r.weekday,orders:num(r.orders),coupon:num(r.coupon_discount),sales:num(r.sales_amount),
+    seol:r.seol,sD:num(r.seol_dday),chu:r.chuseok,cD:num(r.chuseok_dday)})).filter(r=>r.date).sort((a,b)=>a.date<b.date?-1:1);
+  ALLi={};ALL.forEach(r=>ALLi[r.date]=r);
+}
+const prevSeason=s=>s?s.replace(/^(\d{4})/,m=>String(+m-1)):s;
+const byHol={};
+function holIndex(){ALL.forEach(r=>{byHol[r.seol+'|'+r.sD]=r;byHol[r.chu+'|'+r.cD]=r;});}
+// 비교할 날 찾기. 설·추석 중 가까운 명절 기준
+function cmpRow(r,how,span){
+  if(how==='none')return null;
+  if(how==='ly_wd')return ALLi[dAdd(r.date,-364)]||null;
+  if(how==='ly_date'){const y=+r.date.slice(0,4)-1,md_=r.date.slice(4);return md_==='-02-29'?null:(ALLi[y+md_]||null);}
+  if(how==='prev')return ALLi[dAdd(r.date,-span)]||null;
+  if(how==='dday'){const useSeol=Math.abs(r.sD)<=Math.abs(r.cD);return useSeol?(byHol[prevSeason(r.seol)+'|'+r.sD]||null):(byHol[prevSeason(r.chu)+'|'+r.cD]||null);}
+  return null;
+}
+const WDS=['월','화','수','목','금','토','일'];
+function bucket(r,g){
+  if(g==='d')return r.date;
+  if(g==='m')return r.date.slice(0,7);
+  if(g==='wd')return WDS.indexOf(r.wd)+'|'+r.wd;
+  const k=WDS.indexOf(r.wd);return dAdd(r.date,-(k<0?0:k)); // 그 주 월요일
+}
+const metricOf=(o,m)=>m==='aov'?(o.orders?o.sales/o.orders:null):o[m];
+function exSetRange(a,b,label){
+  const lo=ALL[0].date,hi=ALL[ALL.length-1].date;
+  a=a<lo?lo:a;b=b>hi?hi:b;
+  document.getElementById('exFrom').value=a;document.getElementById('exTo').value=b;
+  document.querySelectorAll('#exQuick .pb').forEach(x=>x.classList.toggle('active',x.dataset.l===label));
+  renderExplore();
+}
+function exCustom(){document.querySelectorAll('#exQuick .pb').forEach(x=>x.classList.remove('active'));renderExplore();}
+function initExplore(){
+  if(!ALL.length){document.getElementById('exKpis').innerHTML=`<div class="empty">일별 매출 ${NA}</div>`;return;}
+  holIndex();
+  const lo=ALL[0].date,hi=ALL[ALL.length-1].date,f=document.getElementById('exFrom'),t=document.getElementById('exTo');
+  f.min=t.min=lo;f.max=t.max=hi;
+  const last=ALL[ALL.length-1], q=[['최근 7일',dAdd(hi,-6),hi],['최근 30일',dAdd(hi,-29),hi],['최근 90일',dAdd(hi,-89),hi],['올해',hi.slice(0,4)+'-01-01',hi],['작년',(+hi.slice(0,4)-1)+'-01-01',(+hi.slice(0,4)-1)+'-12-31']];
+  const hs=(name,key,Dk)=>{const rs=ALL.filter(r=>r[key]===name&&r[Dk]>=-60&&r[Dk]<=3);return rs.length?[name+' 시즌',rs[0].date,rs[rs.length-1].date]:null;};
+  // 올해 설은 D-130부터(진행 중), 지난 설·추석은 D-60~D+3
+  const ts=ALL.filter(r=>r.seol===last.seol&&r.sD>=-130&&r.sD<=3);if(ts.length)q.push([last.seol+' 준비(D-130~)',ts[0].date,ts[ts.length-1].date]);
+  [hs(prevSeason(last.seol),'seol','sD'),hs(last.chu,'chu','cD'),hs(prevSeason(last.chu),'chu','cD')].forEach(x=>{if(x&&x[2]<=hi)q.push(x);});
+  document.getElementById('exQuick').innerHTML='빠른 선택 '+q.map(x=>`<button class="pb" data-l="${esc(x[0])}" onclick="exSetRange('${x[1]}','${x[2]}','${esc(x[0])}')">${esc(x[0])}</button>`).join('');
+  exSetRange(dAdd(hi,-29),hi,'최근 30일');
+}
+function renderExplore(){
+  if(!ALL.length)return;
+  let a=document.getElementById('exFrom').value,b=document.getElementById('exTo').value;
+  if(!a||!b)return; if(a>b){[a,b]=[b,a];}
+  const g=document.getElementById('exGroup').value,how=document.getElementById('exCmp').value,m=document.getElementById('exMetric').value,ma=document.getElementById('exMa').checked;
+  const span=dDiff(a,b)+1, days=ALL.filter(r=>r.date>=a&&r.date<=b);
+  const B={},order=[];
+  const add=(o,r)=>{if(!r)return;o.n++;o.sales+=r.sales||0;o.orders+=r.orders||0;o.coupon+=r.coupon||0;};
+  const blank=()=>({n:0,sales:0,orders:0,coupon:0});
+  days.forEach(r=>{const k=bucket(r,g);if(!B[k]){B[k]={key:k,days:0,first:r.date,last:r.date,cur:blank(),cmp:blank(),miss:0};order.push(k);}
+    const o=B[k];o.days++;o.last=r.date;add(o.cur,r);const c=cmpRow(r,how,span);if(c)add(o.cmp,c);else o.miss++;});
+  exRows=order.map(k=>B[k]);
+  const T=blank(),C=blank();let miss=0;exRows.forEach(o=>{['n','sales','orders','coupon'].forEach(x=>{T[x]+=o.cur[x];C[x]+=o.cmp[x];});miss+=o.miss;});
+  const cmpOn=how!=='none', cmpOk=cmpOn&&C.n>0;
+  const ch=(t,c)=>cmpOk&&c?pct((t/c-1)*100):'';
+  const cl=(t,c)=>cmpOk&&c?(t>=c?'up':'dn'):'';
+  const cmpName={ly_wd:'작년 같은 요일',ly_date:'작년 같은 날짜',dday:'작년 같은 D-며칠',prev:'바로 앞 기간'}[how]||'';
+  const sub=(t,c,f)=>cmpOn?(cmpOk?`${cmpName} ${f(c)} 대비 ${ch(t,c)}`:`${cmpName} 자료 없음`):'';
+  const aovT=T.orders?T.sales/T.orders:null,aovC=C.orders?C.sales/C.orders:null;
+  document.getElementById('exKpis').innerHTML=
+    kpi(`매출 (${md(a)}~${md(b)}, ${T.n}일)`,man(T.sales),won(T.sales)+'<br>'+sub(T.sales,C.sales,man),cl(T.sales,C.sales))+
+    kpi('주문건수',T.orders.toLocaleString('ko-KR')+'건',sub(T.orders,C.orders,n=>n.toLocaleString('ko-KR')+'건'),cl(T.orders,C.orders))+
+    kpi('주문 1건당 매출',aovT==null?'-':won(aovT),aovC==null?(cmpOn?`${cmpName} 자료 없음`:''):sub(aovT,aovC,won),aovC==null?'':cl(aovT,aovC))+
+    kpi('하루 평균 매출',man(T.n?T.sales/T.n:0),`쿠폰할인 합 ${man(T.coupon)}`+(cmpOn&&miss?` · 비교 자료 없는 날 ${miss}일(비교 합계에서 빠짐)`:''));
+  // 그래프
+  const labels=exRows.map(o=>g==='wd'?o.key.split('|')[1]:g==='d'?md(o.key)+'('+ALLi[o.key].wd+')':g==='w'?md(o.first)+'~':o.key);
+  const cur=exRows.map(o=>metricOf(o.cur,m)), cmp=exRows.map(o=>o.cmp.n?metricOf(o.cmp,m):null);
+  const sets=[{type:'bar',label:'선택 기간',data:cur,backgroundColor:'rgba(245,130,13,.55)',borderRadius:4,order:2}];
+  if(cmpOn)sets.push({type:'line',label:cmpName,data:cmp,borderColor:'#8B95A1',borderDash:[5,4],borderWidth:2,pointRadius:0,tension:.25,spanGaps:false,order:1});
+  if(ma&&g==='d'&&m!=='aov'){const mv=exRows.map(o=>{const i=ALL.findIndex(r=>r.date===o.key);if(i<6)return null;let s=0;for(let k=i-6;k<=i;k++)s+=ALL[k][m]||0;return s/7;});
+    sets.push({type:'line',label:'7일 평균',data:mv,borderColor:'#3182F6',borderWidth:2,pointRadius:0,tension:.3,order:0});}
+  const fmt=m==='orders'?(v=>Math.round(v).toLocaleString('ko-KR')+'건'):m==='aov'?won:man;
+  if(exChart)exChart.destroy();
+  exChart=new Chart(document.getElementById('exChart'),{data:{labels,datasets:sets},
+    options:{responsive:true,maintainAspectRatio:false,interaction:{mode:'index',intersect:false},
+      plugins:{legend:{position:'top',align:'end',labels:{boxWidth:12,font:{size:11}}},tooltip:{callbacks:{label:x=>x.dataset.label+': '+(x.raw==null?'자료 없음':fmt(x.raw))}}},
+      scales:{x:{ticks:{maxTicksLimit:16,font:{size:10}},grid:{display:false}},y:{ticks:{callback:v=>fmt(v),font:{size:10}},grid:{color:'#F2F4F6'}}}}});
+  document.getElementById('exTip').textContent=`제목을 누르면 정렬돼요 · ${g==='w'?'주는 월~일, 기간 끝의 주는 일부만 포함':''}${g==='wd'?'요일별은 기간 안 그 요일 합계':''}`;
+  drawExTable();
+}
+function exLabel(o,g){return g==='wd'?o.key.split('|')[1]+'요일':g==='d'?o.key+'('+ALLi[o.key].wd+')':g==='w'?o.first+'~'+o.last:o.key;}
+function exCols(){
+  const how=document.getElementById('exCmp').value,cmpOn=how!=='none';
+  const c=[['key','기간',o=>o.key],['days','일수',o=>o.days],['orders','주문',o=>o.cur.orders],['sales','매출',o=>o.cur.sales],['aov','1건당',o=>o.cur.orders?o.cur.sales/o.cur.orders:null],['coupon','쿠폰할인',o=>o.cur.coupon],['avg','하루 평균',o=>o.days?o.cur.sales/o.days:null]];
+  if(cmpOn)c.push(['csales','비교 매출',o=>o.cmp.n?o.cmp.sales:null],['chg','증감',o=>o.cmp.n&&o.cmp.sales?(o.cur.sales/o.cmp.sales-1)*100:null]);
+  return c;
+}
+function drawExTable(){
+  const g=document.getElementById('exGroup').value,cols=exCols(),f=cols.find(c=>c[0]===exSort.k)||cols[0];
+  const rows=[...exRows].sort((x,y)=>{const a=f[2](x),b=f[2](y);if(a==null)return 1;if(b==null)return -1;return (a<b?-1:a>b?1:0)*exSort.d;});
+  const c=n=>n.toLocaleString('ko-KR');
+  const cell=(k,v)=>v==null?'<td><span class="na">자료 없음</span></td>':k==='chg'?`<td class="${v>=0?'up':'dn'}">${pct(v)}</td>`:k==='key'?'':k==='days'||k==='orders'?`<td>${c(v)}</td>`:`<td>${won(v)}</td>`;
+  document.getElementById('exTable').innerHTML='<tr>'+cols.map(x=>`<th class="sort ${x[0]===exSort.k?'on':''}" onclick="exSortBy('${x[0]}')">${x[1]}${x[0]===exSort.k?(exSort.d>0?' ▲':' ▼'):''}</th>`).join('')+'</tr>'+
+    rows.map(o=>'<tr><td>'+esc(exLabel(o,g))+'</td>'+cols.slice(1).map(x=>cell(x[0],x[2](o))).join('')+'</tr>').join('');
+}
+function exSortBy(k){exSort=exSort.k===k?{k,d:-exSort.d}:{k,d:k==='key'?1:-1};drawExTable();}
+function dlExplore(){
+  const g=document.getElementById('exGroup').value,cols=exCols();
+  dlCSV(`매출_${document.getElementById('exFrom').value}_${document.getElementById('exTo').value}.csv`,cols.map(c=>c[1]),
+    exRows.map(o=>cols.map(c=>{const v=c[2](o);return c[0]==='key'?exLabel(o,g):v==null?'':(c[0]==='chg'?v.toFixed(1):Math.round(v));})));
+}
+function dlCoupons(){
+  const C=couponList();
+  dlCSV(`쿠폰성과_${group==='last'?'지난겨울설':'올해'}.csv`,['코드','쿠폰','대상','발급','쓴 회원','사용률(%)','쿠폰사용매출','쓴 회원 1명당','시작일'],
+    C.map(c=>[c.code,c.name,c.target,c.issued,c.users,c.rate,c.sales,c.per,c.start]));
+}
+function dlRep(){
+  dlCSV('월별_재구매비중.csv',['월','전체 주문','비회원 주문','첫 구매 주문','재구매 고객 주문','재구매 비중(%)','회원 주문 중 재구매 비중(%)','주문매출'],
+    (DATA.repurchase_month||[]).map(r=>[r.month,r.orders,r.guest_orders,r.first_orders,r.repeat_orders,r.repeat_share_pct,r.repeat_share_member_pct,r.amount]));
+}
+// 우리 자사몰 월 매출(빠진 날 없는 달만) — 통계청과 같은 '전년 같은 달 대비'로 맞춤
+function ourMonthly(){
+  const M={};ALL.forEach(r=>{const k=r.date.slice(0,7);(M[k]=M[k]||{s:0,n:0});M[k].s+=r.sales||0;M[k].n++;});
+  Object.keys(M).forEach(k=>{const [y,m]=k.split('-').map(Number);M[k].full=M[k].n===new Date(Date.UTC(y,m,0)).getUTCDate();});
+  return M;
+}
 function showTab(t){
-  ['holiday','coupon'].forEach(x=>{document.getElementById('pane-'+x).classList.toggle('hidden',x!==t);document.getElementById('tab-'+x).classList.toggle('active',x===t);});
+  ['holiday','coupon','explore'].forEach(x=>{document.getElementById('pane-'+x).classList.toggle('hidden',x!==t);document.getElementById('tab-'+x).classList.toggle('active',x===t);});
   if(location.hash!=='#'+t)history.replaceState(null,'','#'+t);
 }
-showTab(location.hash==='#coupon'?'coupon':'holiday');
+showTab(['#coupon','#explore'].includes(location.hash)?location.hash.slice(1):'holiday');
 fetch('/api/sales/data',{cache:'no-store'}).then(r=>r.json()).then(d=>{
   DATA=d;
   document.getElementById('note').innerHTML='실제 자료 · 출처: 고도몰 관리자 통계 화면 값(일별 매출통계·상품별 주문통계·쿠폰 발급내역·일별 재구매율) + 통계청 온라인쇼핑동향 · <b>주문일 기준, 취소 금액 제외, 자사몰만</b> · 매출금액 = 주문금액 − 적립금·할인 − 배송비 · 설·추석 날짜: 한국천문연구원 음력 기준(2027설 2/7, 2026추석 9/25) · 자료 기간 2020-12-14~ · 마지막 날은 조회 시각 기준 진행 중 값'+
     (d.missing&&d.missing.length?` · <span class="na">빠진 파일: ${esc(d.missing.join(', '))}</span>`:'');
-  prep();renderHoliday();renderYearly();renderSets();renderMarket();renderCoupons();renderRepurchase();
+  prep();prepAll();renderHoliday();renderPace();renderYearly();initExplore();renderSets();renderMarket();renderCoupons();renderRepurchase();
 }).catch(()=>{document.getElementById('note').innerHTML=NA;});
 </script>
 </body>
